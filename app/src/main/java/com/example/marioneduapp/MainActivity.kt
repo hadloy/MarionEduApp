@@ -99,7 +99,7 @@ fun GameScreen(navController: NavHostController, modifier: Modifier = Modifier) 
             .fillMaxSize()
             .padding(innerPadding)
             .padding(16.dp)) {
-            Button(onClick = {navController.navigate("Score")})
+            Button(onClick = {navController.navigate("score")})
             { Text("Go to Score") }
         }
     }
@@ -116,7 +116,7 @@ fun ScoreScreen(navController: NavHostController, modifier: Modifier = Modifier)
             .fillMaxSize()
             .padding(innerPadding)
             .padding(16.dp)) {
-            Button(onClick = {navController.navigate("Landing")})
+            Button(onClick = {navController.navigate("landing")})
             { Text("Go to Landing") }
         }
     }
