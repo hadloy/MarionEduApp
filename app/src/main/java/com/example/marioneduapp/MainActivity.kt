@@ -20,6 +20,10 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.marioneduapp.screen.GameScreen
+import com.example.marioneduapp.screen.LandingScreen
+import com.example.marioneduapp.screen.ScoreScreen
+import com.example.marioneduapp.screen.SettingScreen
 import com.example.marioneduapp.ui.theme.MarionEduAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -54,70 +58,6 @@ fun AppNav(modifier: Modifier = Modifier){
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LandingScreen(navController: NavHostController, modifier: Modifier = Modifier) {
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Landing Screen") }) }
-    ) {
-            innerPadding ->
-        Column(modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .padding(16.dp)) {
-            Button(onClick = {navController.navigate("setting")})
-            { Text("Go to Setting") }
-        }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SettingScreen(navController: NavHostController, modifier: Modifier = Modifier ) {
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Setting Screen") }) }
-    ) {
-            innerPadding ->
-        Column(modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .padding(16.dp)) {
-            Button(onClick = {navController.navigate("game")})
-            { Text("Go to Game") }
-        }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun GameScreen(navController: NavHostController, modifier: Modifier = Modifier) {
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Game Screen") }) }
-    ) {
-            innerPadding ->
-        Column(modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .padding(16.dp)) {
-            Button(onClick = {navController.navigate("score")})
-            { Text("Go to Score") }
-        }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ScoreScreen(navController: NavHostController, modifier: Modifier = Modifier) {
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Score Screen") }) }
-    ) {
-            innerPadding ->
-        Column(modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .padding(16.dp)) {
-            Button(onClick = {navController.navigate("landing")})
-            { Text("Go to Landing") }
-        }
-    }
-}
