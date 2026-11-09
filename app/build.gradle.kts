@@ -60,4 +60,11 @@ dependencies {
     implementation ("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation ("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0")
     implementation ("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+
+// Retrofit: communicate with the external API
+    implementation("com.squareup.retrofit2:retrofit:3.0.0")
+
+// Gson converter: transform JSON into Kotlin objects
+    implementation("com.squareup.retrofit2:converter-gson:3.0.0")
+
 }
