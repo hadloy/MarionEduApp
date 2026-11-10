@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.marioneduapp.data.remote.RetrofitClient
 import kotlinx.coroutines.launch
+import com.example.marioneduapp.data.repository.MathsRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,31 +45,48 @@ fun GameScreen(
 
                 // Launches a coroutine for the network request
                 coroutineScope.launch {
+
                     try {
-                        // Requests five addition problems from MyMathKid
-                        val response =
-                            RetrofitClient.apiService.getMathsProblems(
-                                operation = "addition",
-                                level = 8,
+                        // Create the Repository using our Retrofit API service
+                        val repository = MathsRepository(RetrofitClient.apiService)
+
+                        // Operations and the API levels verified in Terminal
+                        val operations = listOf(
+                            "addition" to 8,
+                            "subtraction" to 8,
+                            "multiplication" to 15,
+                            "division" to 4
+                        )
+
+                        // Request five questions for each operation
+                        operations.forEach { (operation, level) ->
+
+                            val questions = repository.getMathsProblems(
+                                operation = operation,
+                                level = level,
                                 count = 5
                             )
 
-                        // Prints how many questions were returned
-                        Log.d("MathsAPI", "Questions: ${response.count}")
+                            // Print the operation and number of questions
+                            Log.d("MathsAPI", "$operation: ${questions.size} questions")
 
-                        // Prints each question and its correct answer
-                        response.problems.forEach { problem ->
-                            Log.d(
-                                "MathsAPI",
-                                "${problem.addend1} + " +
-                                        "${problem.addend2} = ${problem.sum}"
-                            )
+                            // Display the converted questions in Logcat
+                            questions.forEach { question ->
+                                Log.d(
+                                    "MathsAPI",
+                                    "${question.operation}: " +
+                                            "${question.firstNumber}, " +
+                                            "${question.secondNumber} -> " +
+                                            "${question.correctAnswer} " +
+                                            "(remainder: ${question.remainder})"
+                                )
+                            }
                         }
 
                     } catch (e: Exception) {
-                        // Reports errors if the request fails
-                        Log.e("MathsAPI", "API request failed", e)
+                        Log.e("MathsAPI", "Repository test failed", e)
                     }
+
                 }
 
             }) {
