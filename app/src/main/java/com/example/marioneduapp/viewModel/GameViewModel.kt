@@ -31,8 +31,11 @@ class GameViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage
 
-    // Requests five addition questions from the Repository
-    fun loadQuestions(level: Int = 8) {
+// Loads questions for the selected operation and difficulty
+    fun loadQuestions(
+        operation: String = "addition",
+        level: Int = 8
+    ) {
 
         // Avoid starting another request while one is running
         if (_isLoading.value) return
@@ -50,7 +53,7 @@ class GameViewModel(
 
 // Retrieve questions already converted by the Repository
                 val mathsQuestions = repository.getMathsProblems(
-                    operation = "addition",
+                    operation = operation,
                     level = level,
                     count = 5
                 )

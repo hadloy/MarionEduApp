@@ -23,6 +23,8 @@ import com.example.marioneduapp.data.remote.RetrofitClient
 import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.viewModel.GameViewModel
 import com.example.marioneduapp.viewModel.GameViewModelFactory
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,7 +49,10 @@ fun GameScreen(
     val questions by gameViewModel.questions.collectAsStateWithLifecycle()
     val isLoading by gameViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by gameViewModel.errorMessage.collectAsStateWithLifecycle()
-
+// Remembers the operation selected by the player
+    var selectedOperation by remember {
+        mutableStateOf("addition")
+    }
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Maths Adventure") })
@@ -61,10 +66,36 @@ fun GameScreen(
                 .padding(16.dp)
         ) {
 
+            // Buttons for choosing a maths operation
+            listOf("addition", "subtraction", "multiplication").forEach { operation ->
+
+                Button(
+                    onClick = {
+                        selectedOperation = operation
+                    }
+                ) {
+                    Text(
+                        if (selectedOperation == operation)
+                            "✓ ${operation.replaceFirstChar { it.uppercase() }}"
+                        else
+                            operation.replaceFirstChar { it.uppercase() }
+                    )
+                }
+            }
             // Ask the ViewModel to load questions
             Button(
                 onClick = {
-                    gameViewModel.loadQuestions(level = 8)
+                    val apiLevel = when (selectedOperation) {
+                        "addition" -> 8
+                        "subtraction" -> 8
+                        "multiplication" -> 15
+                        else -> 8
+                    }
+
+                    gameViewModel.loadQuestions(
+                        operation = selectedOperation,
+                        level = apiLevel
+                    )
                 },
                 enabled = !isLoading
             ) {
@@ -90,16 +121,27 @@ fun GameScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Display each question from the ViewModel
+
+            // Loop through all questions returned by the API
             questions.forEach { question ->
 
+                // Select the correct mathematical symbol
+                val symbol = when (question.operation) {
+                    "addition" -> "+"
+                    "subtraction" -> "−"
+                    "multiplication" -> "×"
+                    "division" -> "÷"
+                    else -> "?"
+                }
+
+                // Display the question and its correct answer
                 Text(
-                    text = "${question.firstNumber} + " +
-                            "${question.secondNumber} = " +
-                            "${question.correctAnswer}",
+                    text = "${question.firstNumber} $symbol " +
+                            "${question.secondNumber} = ${question.correctAnswer}",
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
+
 
             Spacer(modifier = Modifier.height(16.dp))
 
