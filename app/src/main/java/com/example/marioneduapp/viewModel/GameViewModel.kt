@@ -2,12 +2,12 @@ package com.example.marioneduapp.viewModel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.marioneduapp.data.model.AdditionProblem
 import com.example.marioneduapp.data.repository.MathsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import com.example.marioneduapp.data.model.MathsQuestion
 
 // Manages the questions and loading state for the Game screen
 class GameViewModel(
@@ -15,11 +15,13 @@ class GameViewModel(
 ) : ViewModel() {
 
     // Internal list of questions retrieved from the API
-    private val _questions =
-        MutableStateFlow<List<AdditionProblem>>(emptyList())
 
-    // Read-only list accessible by the UI
-    val questions: StateFlow<List<AdditionProblem>> = _questions
+    // Stores maths questions in the common game format
+    private val _questions =
+        MutableStateFlow<List<MathsQuestion>>(emptyList())
+
+    // Exposes the questions as read-only state
+    val questions: StateFlow<List<MathsQuestion>> = _questions
 
     // Indicates whether the API request is in progress
     private val _isLoading = MutableStateFlow(false)
@@ -45,15 +47,17 @@ class GameViewModel(
             _questions.value = emptyList()
 
             try {
-                // Ask the Repository to retrieve maths problems
-                val response = repository.getMathsProblems(
+
+// Retrieve questions already converted by the Repository
+                val mathsQuestions = repository.getMathsProblems(
                     operation = "addition",
                     level = level,
                     count = 5
                 )
 
-                // Store the returned problems in our state
-                _questions.value = response.problems
+// Store the converted questions in StateFlow
+                _questions.value = mathsQuestions
+
 
             } catch (e: CancellationException) {
                 // Preserve coroutine cancellation
