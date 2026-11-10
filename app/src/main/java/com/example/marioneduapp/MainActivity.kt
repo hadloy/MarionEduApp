@@ -68,7 +68,7 @@ fun AppNav(
     //set navHost and routes
     NavHost(
         navController = navController,
-        startDestination = "testDB")
+        startDestination = "game")
     {
             // define home route (landing)
             composable("landing"){LandingScreen(navController)}
