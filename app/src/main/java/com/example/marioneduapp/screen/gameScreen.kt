@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -13,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,8 +27,6 @@ import com.example.marioneduapp.data.remote.RetrofitClient
 import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.viewModel.GameViewModel
 import com.example.marioneduapp.viewModel.GameViewModelFactory
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -33,14 +35,14 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Create the Repository and Factory once for this screen
+    // Create the Repository and ViewModel Factory
     val factory = remember {
         GameViewModelFactory(
             MathsRepository(RetrofitClient.apiService)
         )
     }
 
-    // Obtain the ViewModel using our Factory
+    // Obtain the ViewModel using the Factory
     val gameViewModel: GameViewModel = viewModel(
         factory = factory
     )
@@ -49,10 +51,12 @@ fun GameScreen(
     val questions by gameViewModel.questions.collectAsStateWithLifecycle()
     val isLoading by gameViewModel.isLoading.collectAsStateWithLifecycle()
     val errorMessage by gameViewModel.errorMessage.collectAsStateWithLifecycle()
-// Remembers the operation selected by the player
+
+    // Remember the maths operation selected by the player
     var selectedOperation by remember {
         mutableStateOf("addition")
     }
+
     Scaffold(
         topBar = {
             TopAppBar(title = { Text("Maths Adventure") })
@@ -63,32 +67,50 @@ fun GameScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
 
-            // Buttons for choosing a maths operation
-            listOf("addition", "subtraction", "multiplication").forEach { operation ->
+            // Display buttons for the four maths operations
+            listOf(
+                "addition",
+                "subtraction",
+                "multiplication",
+                "division"
+            ).forEach { operation ->
 
                 Button(
                     onClick = {
                         selectedOperation = operation
                     }
                 ) {
+                    // Show a checkmark beside the selected operation
+                    val label = operation.replaceFirstChar {
+                        it.uppercase()
+                    }
+
                     Text(
-                        if (selectedOperation == operation)
-                            "✓ ${operation.replaceFirstChar { it.uppercase() }}"
-                        else
-                            operation.replaceFirstChar { it.uppercase() }
+                        if (selectedOperation == operation) {
+                            "✓ $label"
+                        } else {
+                            label
+                        }
                     )
                 }
             }
-            // Ask the ViewModel to load questions
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Request questions for the selected operation
             Button(
                 onClick = {
+
+                    // Each operation currently has its own API level
                     val apiLevel = when (selectedOperation) {
                         "addition" -> 8
                         "subtraction" -> 8
                         "multiplication" -> 15
+                        "division" -> 4
                         else -> 8
                     }
 
@@ -104,28 +126,27 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Display loading indicator during the request
+            // Display loading indicator during the API request
             if (isLoading) {
                 CircularProgressIndicator()
             }
 
-            // Display an error message if the request fails
+            // Display errors returned by the ViewModel
             if (errorMessage != null) {
                 Text("Error: $errorMessage")
             }
 
-            // Display the number of loaded questions
+            // Display the number of retrieved questions
             if (questions.isNotEmpty()) {
                 Text("Questions loaded: ${questions.size}")
 
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-
-            // Loop through all questions returned by the API
+            // Display each maths question once
             questions.forEach { question ->
 
-                // Select the correct mathematical symbol
+                // Choose the symbol based on the operation
                 val symbol = when (question.operation) {
                     "addition" -> "+"
                     "subtraction" -> "−"
@@ -134,20 +155,31 @@ fun GameScreen(
                     else -> "?"
                 }
 
-                // Display the question and its correct answer
+                // Division may have a remainder
+                val answer = if (
+                    question.operation == "division" &&
+                    question.remainder != 0
+                ) {
+                    "${question.correctAnswer} remainder ${question.remainder}"
+                } else {
+                    question.correctAnswer.toString()
+                }
+
+                // Display the problem with its answer
                 Text(
                     text = "${question.firstNumber} $symbol " +
-                            "${question.secondNumber} = ${question.correctAnswer}",
+                            "${question.secondNumber} = $answer",
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
-
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // Navigate to the Score screen
             Button(
-                onClick = { navController.navigate("score") }
+                onClick = {
+                    navController.navigate("score")
+                }
             ) {
                 Text("Go to Score")
             }
