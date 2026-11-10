@@ -1,22 +1,28 @@
 package com.example.marioneduapp.screen
 
-import android.util.Log
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.marioneduapp.data.remote.RetrofitClient
-import kotlinx.coroutines.launch
 import com.example.marioneduapp.data.repository.MathsRepository
+import com.example.marioneduapp.viewModel.GameViewModel
+import com.example.marioneduapp.viewModel.GameViewModelFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,8 +30,23 @@ fun GameScreen(
     navController: NavHostController,
     modifier: Modifier = Modifier
 ) {
-    // Creates a coroutine scope linked to this screen
-    val coroutineScope = rememberCoroutineScope()
+
+    // Create the Repository and Factory once for this screen
+    val factory = remember {
+        GameViewModelFactory(
+            MathsRepository(RetrofitClient.apiService)
+        )
+    }
+
+    // Obtain the ViewModel using our Factory
+    val gameViewModel: GameViewModel = viewModel(
+        factory = factory
+    )
+
+    // Observe the ViewModel state
+    val questions by gameViewModel.questions.collectAsStateWithLifecycle()
+    val isLoading by gameViewModel.isLoading.collectAsStateWithLifecycle()
+    val errorMessage by gameViewModel.errorMessage.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -40,66 +61,54 @@ fun GameScreen(
                 .padding(16.dp)
         ) {
 
-            // Button used temporarily to test the API connection
-            Button(onClick = {
-
-                // Launches a coroutine for the network request
-                coroutineScope.launch {
-
-                    try {
-                        // Create the Repository using our Retrofit API service
-                        val repository = MathsRepository(RetrofitClient.apiService)
-
-                        // Operations and the API levels verified in Terminal
-                        val operations = listOf(
-                            "addition" to 8,
-                            "subtraction" to 8,
-                            "multiplication" to 15,
-                            "division" to 4
-                        )
-
-                        // Request five questions for each operation
-                        operations.forEach { (operation, level) ->
-
-                            val questions = repository.getMathsProblems(
-                                operation = operation,
-                                level = level,
-                                count = 5
-                            )
-
-                            // Print the operation and number of questions
-                            Log.d("MathsAPI", "$operation: ${questions.size} questions")
-
-                            // Display the converted questions in Logcat
-                            questions.forEach { question ->
-                                Log.d(
-                                    "MathsAPI",
-                                    "${question.operation}: " +
-                                            "${question.firstNumber}, " +
-                                            "${question.secondNumber} -> " +
-                                            "${question.correctAnswer} " +
-                                            "(remainder: ${question.remainder})"
-                                )
-                            }
-                        }
-
-                    } catch (e: Exception) {
-                        Log.e("MathsAPI", "Repository test failed", e)
-                    }
-
-                }
-
-            }) {
-                Text("Test Maths API")
+            // Ask the ViewModel to load questions
+            Button(
+                onClick = {
+                    gameViewModel.loadQuestions(level = 8)
+                },
+                enabled = !isLoading
+            ) {
+                Text("Load Questions")
             }
 
-            // Keep the existing navigation button
-            Button(onClick = {
-                navController.navigate("score")
-            }) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Display loading indicator during the request
+            if (isLoading) {
+                CircularProgressIndicator()
+            }
+
+            // Display an error message if the request fails
+            if (errorMessage != null) {
+                Text("Error: $errorMessage")
+            }
+
+            // Display the number of loaded questions
+            if (questions.isNotEmpty()) {
+                Text("Questions loaded: ${questions.size}")
+
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Display each question from the ViewModel
+            questions.forEach { question ->
+
+                Text(
+                    text = "${question.firstNumber} + " +
+                            "${question.secondNumber} = " +
+                            "${question.correctAnswer}",
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Navigate to the Score screen
+            Button(
+                onClick = { navController.navigate("score") }
+            ) {
                 Text("Go to Score")
             }
         }
     }
 }
-
