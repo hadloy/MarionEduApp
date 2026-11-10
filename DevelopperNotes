@@ -1,0 +1,53 @@
+# CP5307 – Assessment 3
+**Project:** Maths Adventure
+
+### Initial Development – Project Setup and Room Database
+
+- Created the Android project with four screens and Navigation Compose.
+- Implemented Room/SQLite with Entity, DAO, Database and ViewModel.
+- Created a database with six fields: ID, username, level, score, duration and date.
+- Tested inserting, retrieving and deleting records.
+- Confirmed that records remain saved after closing and reopening the app.
+
+**Learning:** I improved my understanding of SQLite persistence, Room annotations, DAO operations and the relationship between the database and ViewModel.
+
+### API Research and Testing
+
+- Researched free educational APIs without authentication keys.
+- Selected MyMathKid to generate mathematics exercises.
+- Tested the API using Terminal and `curl`.
+- Successfully retrieved five addition questions and their answers in JSON format.
+- Examined the JSON fields to prepare the Kotlin data models.
+
+**Learning:** I learned how HTTP GET requests, query parameters and JSON responses work.
+
+### 9–10 November
+
+###Retrofit Integration
+
+- Created `AdditionProblem.kt` and `MathsResponse.kt`.
+- Added Retrofit, Gson and internet permission.
+- Created `MathsApiService.kt` and `RetrofitClient.kt`.
+- Tested the API connection using a temporary button in the Game screen.
+- Confirmed the API returned questions successfully through Android Logcat.
+
+**Learning:** I gained experience with Retrofit interfaces, suspend functions, coroutines and debugging.
+
+### Repository and ViewModel
+
+- Created `MathsRepository.kt` to separate API operations from the UI.
+- Implemented constructor dependency injection.
+- Created `GameViewModel.kt` using StateFlow to manage questions, loading status and errors.
+- Added coroutine-based API requests and exception handling.
+
+**Learning:** I learned how Repository architecture, dependency injection and ViewModels improve code organisation, maintainability and testability.
+
+### 10 November – Additional Maths Operations
+
+- Successfully tested subtraction, multiplication and division through Terminal.
+- Identified differences in the JSON fields for each operation.
+- Discovered that division questions may include remainders.
+- Planned a common `MathsQuestion` model to support multiple operations.
+
+**Learning:** I understood why external API data needs to be transformed into consistent internal models before being displayed in the UI.
+
