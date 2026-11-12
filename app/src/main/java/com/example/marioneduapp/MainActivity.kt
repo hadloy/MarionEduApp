@@ -75,7 +75,7 @@ fun AppNav(
             // define setting route
             composable("setting"){SettingScreen(navController)}
             // define game route
-            composable("game"){GameScreen(navController)}
+            composable("game"){GameScreen(currentContext, navController)}
             // define score route
             composable("score"){ScoreScreen(navController)}
             //define the TestDB route
