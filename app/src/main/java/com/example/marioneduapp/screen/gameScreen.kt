@@ -2,11 +2,9 @@
 package com.example.marioneduapp.screen
 
 import android.content.Context
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -25,11 +23,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
-import com.example.marioneduapp.utils.rememberAssetImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,27 +36,36 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Create the Repository for local image puzzles
+    // Repository for image puzzles stored in assets.
     val puzzleRepository = remember(currentContext) {
         PuzzleAssetRepository(currentContext.applicationContext)
     }
 
-    // Load the available puzzles for Level 1
+    // Load all Level 1 image puzzles.
     val puzzles = remember(puzzleRepository) {
         puzzleRepository.getPuzzlesForLevel(1)
     }
 
-    // Keep the selected image path during screen rotation
+    // Current image puzzle path.
     var selectedImagePath by rememberSaveable {
         mutableStateOf(imagePath)
     }
 
-    // Load the selected image using our existing utility
-    val imageBitmap = rememberAssetImage(selectedImagePath)
+    // Feedback displayed after answer submission.
+    var feedback by rememberSaveable {
+        mutableStateOf<String?>(null)
+    }
+
+    // Find the Puzzle object for the selected image.
+    val selectedPuzzle = puzzles.firstOrNull {
+        it.imageName == selectedImagePath
+    }
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Maths Adventure") })
+            TopAppBar(
+                title = { Text("Maths Adventure") }
+            )
         }
     ) { innerPadding ->
 
@@ -73,54 +78,54 @@ fun GameScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            // Temporary heading for our image puzzle test
             Text(
                 text = "Level 1 - Image Puzzle",
                 style = MaterialTheme.typography.titleLarge
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Instructions are displayed by Compose, not in the PNG
-            Text(
-                text = "Find the missing number",
-                style = MaterialTheme.typography.titleMedium
-            )
+            if (selectedPuzzle != null) {
 
-            Spacer(modifier = Modifier.height(16.dp))
+                // Display the reusable puzzle card.
+                ImagePuzzleCard(
+                    imagePath = selectedImagePath,
+                    feedback = feedback,
+                    onAnswerSubmitted = { submittedAnswer ->
 
-            // Display one selected image puzzle
-            if (imageBitmap != null) {
-                Image(
-                    bitmap = imageBitmap,
-                    contentDescription = "Maths puzzle with a missing number",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(280.dp),
-                    contentScale = ContentScale.Fit
+                        // Compare against the answer
+                        // extracted by PuzzleAssetRepository.
+                        feedback = if (
+                            submittedAnswer == selectedPuzzle.correctAnswer
+                        ) {
+                            "Correct! Well done."
+                        } else {
+                            "Not quite. Try again."
+                        }
+                    }
                 )
+
             } else {
-                Text(
-                    text = "Unable to load puzzle image",
-                    color = MaterialTheme.colorScheme.error
-                )
+                Text("No image puzzle available.")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Select another puzzle from Level 1
+            // Select a different image puzzle.
             Button(
                 onClick = {
                     val otherPuzzles = puzzles.filter {
                         it.imageName != selectedImagePath
                     }
 
-                    // Avoid repeating the same image when possible
                     val nextPuzzle = otherPuzzles.randomOrNull()
                         ?: puzzles.randomOrNull()
 
-                    nextPuzzle?.imageName?.let {
-                        selectedImagePath = it
+                    nextPuzzle?.imageName?.let { path ->
+                        selectedImagePath = path
+
+                        // Clear feedback for the next puzzle.
+                        feedback = null
                     }
                 },
                 enabled = puzzles.isNotEmpty()
@@ -130,7 +135,6 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Navigate to the Score screen
             Button(
                 onClick = {
                     navController.navigate("score")
