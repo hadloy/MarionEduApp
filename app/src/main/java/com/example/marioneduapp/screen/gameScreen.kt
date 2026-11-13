@@ -28,6 +28,7 @@ import androidx.navigation.NavHostController
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +56,17 @@ fun GameScreen(
     // Observe the game state.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
+
+    // Format elapsed seconds into mm:ss.
+    val minutes = uiState.elapsedSeconds / 60
+    val seconds = uiState.elapsedSeconds % 60
+
+    val formattedTime = String.format(
+        Locale.US,
+        "%02d:%02d",
+        minutes,
+        seconds
+    )
 
     Scaffold(
         topBar = {
@@ -84,12 +96,18 @@ fun GameScreen(
                     text = "Round Complete!",
                     style = MaterialTheme.typography.headlineMedium
                 )
+                Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
-
+                //Display score
                 Text(
                     text = "Your score: ${uiState.score} / ${uiState.totalQuestions}",
                     style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "Time completed: $formattedTime",
+                    style = MaterialTheme.typography.titleMedium
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -135,6 +153,14 @@ fun GameScreen(
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
+
+                // Display time
+                Text(
+                    text = "Time: $formattedTime",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
 
                 val puzzle = uiState.selectedPuzzle
 
