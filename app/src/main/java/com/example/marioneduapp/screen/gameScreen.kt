@@ -17,15 +17,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
+import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
+import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,30 +37,24 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Repository for image puzzles stored in assets.
-    val puzzleRepository = remember(currentContext) {
-        PuzzleAssetRepository(currentContext.applicationContext)
+    // Create the Repository and ViewModel factory.
+    val factory = remember(currentContext, imagePath) {
+        ImagePuzzleViewModelFactory(
+            repository = PuzzleAssetRepository(
+                currentContext.applicationContext
+            ),
+            initialImagePath = imagePath
+        )
     }
 
-    // Load all Level 1 image puzzles.
-    val puzzles = remember(puzzleRepository) {
-        puzzleRepository.getPuzzlesForLevel(1)
-    }
+    // Obtain the ViewModel.
+    val puzzleViewModel: ImagePuzzleViewModel = viewModel(
+        factory = factory
+    )
 
-    // Current image puzzle path.
-    var selectedImagePath by rememberSaveable {
-        mutableStateOf(imagePath)
-    }
-
-    // Feedback displayed after answer submission.
-    var feedback by rememberSaveable {
-        mutableStateOf<String?>(null)
-    }
-
-    // Find the Puzzle object for the selected image.
-    val selectedPuzzle = puzzles.firstOrNull {
-        it.imageName == selectedImagePath
-    }
+    // Observe the current puzzle and feedback.
+    val uiState by puzzleViewModel.uiState
+        .collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -85,23 +80,20 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            if (selectedPuzzle != null) {
+            // The screen displays the state provided
+            // by the ViewModel.
+            val selectedPuzzle = uiState.selectedPuzzle
 
-                // Display the reusable puzzle card.
+            if (
+                selectedPuzzle != null &&
+                selectedPuzzle.imageName != null
+            ) {
+
                 ImagePuzzleCard(
-                    imagePath = selectedImagePath,
-                    feedback = feedback,
-                    onAnswerSubmitted = { submittedAnswer ->
-
-                        // Compare against the answer
-                        // extracted by PuzzleAssetRepository.
-                        feedback = if (
-                            submittedAnswer == selectedPuzzle.correctAnswer
-                        ) {
-                            "Correct! Well done."
-                        } else {
-                            "Not quite. Try again."
-                        }
+                    imagePath = selectedPuzzle.imageName,
+                    feedback = uiState.feedback,
+                    onAnswerSubmitted = { answer ->
+                        puzzleViewModel.submitAnswer(answer)
                     }
                 )
 
@@ -111,24 +103,11 @@ fun GameScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Select a different image puzzle.
             Button(
                 onClick = {
-                    val otherPuzzles = puzzles.filter {
-                        it.imageName != selectedImagePath
-                    }
-
-                    val nextPuzzle = otherPuzzles.randomOrNull()
-                        ?: puzzles.randomOrNull()
-
-                    nextPuzzle?.imageName?.let { path ->
-                        selectedImagePath = path
-
-                        // Clear feedback for the next puzzle.
-                        feedback = null
-                    }
+                    puzzleViewModel.nextPuzzle()
                 },
-                enabled = puzzles.isNotEmpty()
+                enabled = selectedPuzzle != null
             ) {
                 Text("Show Another Puzzle")
             }
