@@ -34,6 +34,10 @@ import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.utils.rememberAssetImage
 import com.example.marioneduapp.viewModel.GameViewModel
 import com.example.marioneduapp.viewModel.GameViewModelFactory
+import android.util.Log
+import androidx.compose.ui.platform.LocalContext
+import com.example.marioneduapp.data.repository.PuzzleAssetRepository
+
 //
 //@OptIn(ExperimentalMaterial3Api::class)
 //@Composable
@@ -197,8 +201,17 @@ import com.example.marioneduapp.viewModel.GameViewModelFactory
 // NEW TEST IMAGE CODE FROM CLASS
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameScreen(currentContext: Context, navController: NavHostController, imagePath: String = "1/level01_pic01_0.png", modifier: Modifier = Modifier) {
+fun GameScreen(currentContext: Context, navController: NavHostController, imagePath: String = "1/level01_pict01_2.png", modifier: Modifier = Modifier) {
     val imageBitmap = rememberAssetImage(imagePath)
+
+// Get the Android context to access local assets
+    val context = LocalContext.current
+
+// Create the Repository for our image puzzles
+    val puzzleRepository = remember(context) {
+        PuzzleAssetRepository(context.applicationContext)
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Game Screen") }) }
     ) {
@@ -237,6 +250,31 @@ fun GameScreen(currentContext: Context, navController: NavHostController, imageP
             )
             Button(onClick = {navController.navigate("score")})
             { Text("Go to Score") }
+
+// Temporary button to test loading image puzzles
+            Button(
+                onClick = {
+
+                    // Retrieve the three puzzles from Level 1
+                    val puzzles = puzzleRepository.getPuzzlesForLevel(1)
+
+                    // Display how many puzzles were found
+                    Log.d("PuzzleTest", "Puzzles found: ${puzzles.size}")
+
+                    // Check each puzzle's extracted information
+                    puzzles.forEach { puzzle ->
+                        Log.d(
+                            "PuzzleTest",
+                            "Level: ${puzzle.level}, " +
+                                    "Answer: ${puzzle.correctAnswer}, " +
+                                    "Image: ${puzzle.imageName}"
+                        )
+                    }
+                }
+            ) {
+                Text("Test Image Puzzles")
+            }
+
         }
     }
 }
