@@ -1,16 +1,17 @@
-
 package com.example.marioneduapp.screen
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,7 +38,7 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Create the Repository and ViewModel factory.
+    // Create the ViewModel using our existing factory.
     val factory = remember(currentContext, imagePath) {
         ImagePuzzleViewModelFactory(
             repository = PuzzleAssetRepository(
@@ -47,20 +48,17 @@ fun GameScreen(
         )
     }
 
-    // Obtain the ViewModel.
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
         factory = factory
     )
 
-    // Observe the current puzzle and feedback.
+    // Observe the game state.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Maths Adventure") }
-            )
+            TopAppBar(title = { Text("Maths Adventure") })
         }
     ) { innerPadding ->
 
@@ -73,53 +71,108 @@ fun GameScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            Text(
-                text = "Level 1 - Image Puzzle",
-                style = MaterialTheme.typography.titleLarge
-            )
+            if (uiState.totalQuestions == 0) {
 
-            Spacer(modifier = Modifier.height(20.dp))
+                Text("No image puzzles available.")
 
-            // The screen displays the state provided
-            // by the ViewModel.
-            val selectedPuzzle = uiState.selectedPuzzle
+            } else if (uiState.isComplete) {
 
-            if (
-                selectedPuzzle != null &&
-                selectedPuzzle.imageName != null
-            ) {
+                // Show results after all questions are completed.
+                Spacer(modifier = Modifier.height(32.dp))
 
-                ImagePuzzleCard(
-                    imagePath = selectedPuzzle.imageName,
-                    feedback = uiState.feedback,
-                    onAnswerSubmitted = { answer ->
-                        puzzleViewModel.submitAnswer(answer)
-                    }
+                Text(
+                    text = "Round Complete!",
+                    style = MaterialTheme.typography.headlineMedium
                 )
 
-            } else {
-                Text("No image puzzle available.")
-            }
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Your score: ${uiState.score} / ${uiState.totalQuestions}",
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-            Button(
-                onClick = {
-                    puzzleViewModel.nextPuzzle()
-                },
-                enabled = selectedPuzzle != null
-            ) {
-                Text("Show Another Puzzle")
-            }
+                Spacer(modifier = Modifier.height(24.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = {
-                    navController.navigate("score")
+                Button(
+                    onClick = { puzzleViewModel.restartRound() }
+                ) {
+                    Text("Play Again")
                 }
-            ) {
-                Text("Go to Score")
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = { navController.navigate("score") }
+                ) {
+                    Text("Go to Score History")
+                }
+
+            } else {
+
+                // Display progress and current score.
+                Text(
+                    text = "Question ${uiState.questionNumber} " +
+                            "of ${uiState.totalQuestions}",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LinearProgressIndicator(
+                    progress = {
+                        uiState.questionNumber.toFloat() /
+                                uiState.totalQuestions
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "Score: ${uiState.score}",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                val puzzle = uiState.selectedPuzzle
+
+                if (puzzle?.imageName != null) {
+
+                    // Display our existing reusable image card.
+                    ImagePuzzleCard(
+                        imagePath = puzzle.imageName,
+                        feedback = uiState.feedback,
+                        answerSubmitted = uiState.answerSubmitted,
+                        onAnswerSubmitted = { answer ->
+                            puzzleViewModel.submitAnswer(answer)
+                        }
+                    )
+                }
+
+                // Only advance after the child submits.
+                if (uiState.answerSubmitted) {
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    Button(
+                        onClick = {
+                            puzzleViewModel.nextPuzzle()
+                        }
+                    ) {
+                        Text(
+                            if (
+                                uiState.questionNumber ==
+                                uiState.totalQuestions
+                            ) {
+                                "See Results"
+                            } else {
+                                "Next Question"
+                            }
+                        )
+                    }
+                }
             }
         }
     }

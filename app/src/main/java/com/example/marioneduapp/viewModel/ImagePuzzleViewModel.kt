@@ -1,3 +1,4 @@
+
 package com.example.marioneduapp.viewModel
 
 import androidx.lifecycle.ViewModel
@@ -6,10 +7,14 @@ import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-// All information needed by the image puzzle screen.
 data class ImagePuzzleUiState(
     val selectedPuzzle: Puzzle? = null,
-    val feedback: String? = null
+    val questionNumber: Int = 0,
+    val totalQuestions: Int = 0,
+    val score: Int = 0,
+    val feedback: String? = null,
+    val answerSubmitted: Boolean = false,
+    val isComplete: Boolean = false
 )
 
 class ImagePuzzleViewModel(
@@ -17,53 +22,86 @@ class ImagePuzzleViewModel(
     initialImagePath: String
 ) : ViewModel() {
 
-    // Load the available image puzzles for Level 1.
-    private val puzzles = repository.getPuzzlesForLevel(1)
+    // Load all three Level 1 puzzles and shuffle their order.
+    private var puzzles = repository
+        .getPuzzlesForLevel(1)
+        .shuffled()
 
-    // Choose the initial puzzle.
-    private val initialPuzzle = puzzles.firstOrNull {
-        it.imageName == initialImagePath
-    } ?: puzzles.firstOrNull()
-
-    // Mutable state is private to the ViewModel.
-    private val _uiState = MutableStateFlow(
-        ImagePuzzleUiState(selectedPuzzle = initialPuzzle)
-    )
-
-    // The screen can observe this state but cannot modify it.
-    val uiState = _uiState.asStateFlow()
-
-    // Check the answer submitted by the child.
-    fun submitAnswer(answer: Int) {
-
-        val puzzle = _uiState.value.selectedPuzzle ?: return
-
-        val message = if (answer == puzzle.correctAnswer) {
-            "Correct! Well done."
-        } else {
-            "Not quite. Try again."
+    // Start with the requested image, when available.
+    init {
+        val initialIndex = puzzles.indexOfFirst {
+            it.imageName == initialImagePath
         }
 
-        _uiState.value = _uiState.value.copy(
-            feedback = message
+        if (initialIndex > 0) {
+            puzzles = listOf(puzzles[initialIndex]) +
+                    puzzles.filterIndexed { index, _ ->
+                        index != initialIndex
+                    }
+        }
+    }
+
+    private val _uiState = MutableStateFlow(
+        createInitialState()
+    )
+
+    val uiState = _uiState.asStateFlow()
+
+    private fun createInitialState(): ImagePuzzleUiState {
+        return ImagePuzzleUiState(
+            selectedPuzzle = puzzles.firstOrNull(),
+            questionNumber = if (puzzles.isEmpty()) 0 else 1,
+            totalQuestions = puzzles.size,
+            isComplete = puzzles.isEmpty()
         )
     }
 
-    // Select a different image puzzle and clear feedback.
-    fun nextPuzzle() {
+    // Accept only the first answer for each question.
+    fun submitAnswer(answer: Int) {
+        val state = _uiState.value
+        val puzzle = state.selectedPuzzle ?: return
 
-        val currentPuzzle = _uiState.value.selectedPuzzle
+        if (state.answerSubmitted || state.isComplete) return
 
-        val otherPuzzles = puzzles.filter {
-            it.id != currentPuzzle?.id
-        }
+        val isCorrect = answer == puzzle.correctAnswer
 
-        val next = otherPuzzles.randomOrNull()
-            ?: puzzles.randomOrNull()
-
-        _uiState.value = ImagePuzzleUiState(
-            selectedPuzzle = next,
-            feedback = null
+        _uiState.value = state.copy(
+            score = state.score + if (isCorrect) 1 else 0,
+            feedback = if (isCorrect) {
+                "Correct! +1 point"
+            } else {
+                "Not quite. The answer was ${puzzle.correctAnswer}."
+            },
+            answerSubmitted = true
         )
+    }
+
+    // Advance after an answer has been submitted.
+    fun nextPuzzle() {
+        val state = _uiState.value
+
+        if (!state.answerSubmitted || state.isComplete) return
+
+        val nextIndex = state.questionNumber
+
+        if (nextIndex >= puzzles.size) {
+            _uiState.value = state.copy(
+                selectedPuzzle = null,
+                isComplete = true
+            )
+        } else {
+            _uiState.value = state.copy(
+                selectedPuzzle = puzzles[nextIndex],
+                questionNumber = nextIndex + 1,
+                feedback = null,
+                answerSubmitted = false
+            )
+        }
+    }
+
+    // Start a fresh round with a new random order.
+    fun restartRound() {
+        puzzles = repository.getPuzzlesForLevel(1).shuffled()
+        _uiState.value = createInitialState()
     }
 }

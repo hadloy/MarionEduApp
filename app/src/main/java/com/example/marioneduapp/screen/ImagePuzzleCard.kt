@@ -26,6 +26,7 @@ import com.example.marioneduapp.utils.rememberAssetImage
 fun ImagePuzzleCard(
     imagePath: String,
     feedback: String?,
+    answerSubmitted: Boolean,
     onAnswerSubmitted: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -79,6 +80,7 @@ fun ImagePuzzleCard(
             },
             label = { Text("Your answer") },
             singleLine = true,
+            enabled = !answerSubmitted,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Number
             ),
@@ -94,7 +96,8 @@ fun ImagePuzzleCard(
                     onAnswerSubmitted(answer)
                 }
             },
-            enabled = imageBitmap != null &&
+            enabled = !answerSubmitted &&
+                    imageBitmap != null &&
                     answerText.toIntOrNull() != null,
             modifier = Modifier.fillMaxWidth()
         ) {
