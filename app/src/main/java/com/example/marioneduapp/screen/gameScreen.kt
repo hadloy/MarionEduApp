@@ -37,6 +37,14 @@ import com.example.marioneduapp.viewModel.GameViewModelFactory
 import android.util.Log
 import androidx.compose.ui.platform.LocalContext
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import com.example.marioneduapp.data.model.Puzzle
+
 
 //
 //@OptIn(ExperimentalMaterial3Api::class)
@@ -212,6 +220,12 @@ fun GameScreen(currentContext: Context, navController: NavHostController, imageP
         PuzzleAssetRepository(context.applicationContext)
     }
 
+// Stores the image puzzle currently displayed on screen
+    var selectedPuzzle by remember {
+        mutableStateOf<Puzzle?>(null)
+    }
+
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Game Screen") }) }
     ) {
@@ -251,29 +265,46 @@ fun GameScreen(currentContext: Context, navController: NavHostController, imageP
             Button(onClick = {navController.navigate("score")})
             { Text("Go to Score") }
 
-// Temporary button to test loading image puzzles
+// Select one random image puzzle from Level 1
             Button(
                 onClick = {
-
-                    // Retrieve the three puzzles from Level 1
-                    val puzzles = puzzleRepository.getPuzzlesForLevel(1)
-
-                    // Display how many puzzles were found
-                    Log.d("PuzzleTest", "Puzzles found: ${puzzles.size}")
-
-                    // Check each puzzle's extracted information
-                    puzzles.forEach { puzzle ->
-                        Log.d(
-                            "PuzzleTest",
-                            "Level: ${puzzle.level}, " +
-                                    "Answer: ${puzzle.correctAnswer}, " +
-                                    "Image: ${puzzle.imageName}"
-                        )
-                    }
+                    selectedPuzzle = puzzleRepository
+                        .getPuzzlesForLevel(1)
+                        .randomOrNull()
                 }
             ) {
-                Text("Test Image Puzzles")
+                Text("Show Random Image Puzzle")
             }
+
+// Display the selected puzzle if an image exists
+            selectedPuzzle?.imageName?.let { imagePath ->
+
+                // Decode the PNG file from the assets folder
+                val imageBitmap = remember(imagePath) {
+                    context.assets.open(imagePath).use { input ->
+                        BitmapFactory.decodeStream(input)?.asImageBitmap()
+                    }
+                }
+
+                if (imageBitmap != null) {
+
+                    Text(
+                        text = "Find the missing number",
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+
+                    // Show the puzzle image inside the Game screen
+                    Image(
+                        bitmap = imageBitmap,
+                        contentDescription = "Maths image puzzle",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            }
+
 
         }
     }
