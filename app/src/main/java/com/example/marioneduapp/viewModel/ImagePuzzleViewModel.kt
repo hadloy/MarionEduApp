@@ -4,13 +4,14 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.marioneduapp.data.model.Puzzle
-import com.example.marioneduapp.data.repository.PuzzleAssetRepository
+import com.example.marioneduapp.data.repository.PuzzleSessionRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+// Information displayed by GameScreen.
 data class ImagePuzzleUiState(
     val selectedPuzzle: Puzzle? = null,
     val questionNumber: Int = 0,
@@ -19,33 +20,16 @@ data class ImagePuzzleUiState(
     val feedback: String? = null,
     val answerSubmitted: Boolean = false,
     val isComplete: Boolean = false,
-
-    // Time spent playing, in seconds.
-    val elapsedSeconds: Long = 0
+    val elapsedSeconds: Long = 0,
+    val roundNumber: Int = 0
 )
 
 class ImagePuzzleViewModel(
-    private val repository: PuzzleAssetRepository,
-    initialImagePath: String
+    private val repository: PuzzleSessionRepository
 ) : ViewModel() {
 
-    // Prepare the three image puzzles for Level 1.
-    private var puzzles = repository
-        .getPuzzlesForLevel(1)
-        .shuffled()
-
-    init {
-        val initialIndex = puzzles.indexOfFirst {
-            it.imageName == initialImagePath
-        }
-
-        if (initialIndex > 0) {
-            puzzles = listOf(puzzles[initialIndex]) +
-                    puzzles.filterIndexed { index, _ ->
-                        index != initialIndex
-                    }
-        }
-    }
+    // Generate one mixed session for Level 1.
+    private var puzzles = repository.createSession(level = 1)
 
     private val _uiState = MutableStateFlow(
         createInitialState()
@@ -53,42 +37,36 @@ class ImagePuzzleViewModel(
 
     val uiState = _uiState.asStateFlow()
 
-    // Monotonic timestamp when the round starts.
+    // Record when the current round starts.
     private var startTime = SystemClock.elapsedRealtime()
 
-    // Keeps track of the active timer coroutine.
     private var timerJob: Job? = null
 
     init {
         startTimer()
     }
 
-    private fun createInitialState(): ImagePuzzleUiState {
+    private fun createInitialState(
+        roundNumber: Int = 0
+    ): ImagePuzzleUiState {
         return ImagePuzzleUiState(
             selectedPuzzle = puzzles.firstOrNull(),
             questionNumber = if (puzzles.isEmpty()) 0 else 1,
             totalQuestions = puzzles.size,
-            isComplete = puzzles.isEmpty()
+            isComplete = puzzles.isEmpty(),
+            roundNumber = roundNumber
         )
     }
 
-    // Start or restart the elapsed-time timer.
     private fun startTimer() {
 
-        // Prevent multiple timers running together.
         timerJob?.cancel()
-
-        // Record the current monotonic time.
         startTime = SystemClock.elapsedRealtime()
 
-        // No timer needed if there are no puzzles.
         if (_uiState.value.isComplete) return
 
         timerJob = viewModelScope.launch {
-
             while (true) {
-
-                // Calculate actual elapsed time.
                 val seconds = (
                         SystemClock.elapsedRealtime() - startTime
                         ) / 1000
@@ -102,12 +80,12 @@ class ImagePuzzleViewModel(
         }
     }
 
-    // Validate the child's first submitted answer.
+    // Evaluate a child's first submitted answer.
     fun submitAnswer(answer: Int) {
-
         val state = _uiState.value
         val puzzle = state.selectedPuzzle ?: return
 
+        // Each question can earn at most one point.
         if (state.answerSubmitted || state.isComplete) return
 
         val isCorrect = answer == puzzle.correctAnswer
@@ -123,18 +101,17 @@ class ImagePuzzleViewModel(
         )
     }
 
-    // Advance to the next question or finish the round.
+    // Continue to the next puzzle or finish.
     fun nextPuzzle() {
-
         val state = _uiState.value
 
         if (!state.answerSubmitted || state.isComplete) return
 
+        // Question numbers start at 1, list indexes at 0.
         val nextIndex = state.questionNumber
 
         if (nextIndex >= puzzles.size) {
 
-            // Capture the exact duration before stopping.
             val finalSeconds = (
                     SystemClock.elapsedRealtime() - startTime
                     ) / 1000
@@ -158,14 +135,14 @@ class ImagePuzzleViewModel(
         }
     }
 
-    // Begin a new round, resetting score and timer.
+    // Generate another shuffled session.
     fun restartRound() {
 
-        puzzles = repository
-            .getPuzzlesForLevel(1)
-            .shuffled()
+        puzzles = repository.createSession(level = 1)
 
-        _uiState.value = createInitialState()
+        _uiState.value = createInitialState(
+            roundNumber = _uiState.value.roundNumber + 1
+        )
 
         startTimer()
     }

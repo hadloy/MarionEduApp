@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import com.example.marioneduapp.data.model.PuzzleType
+import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
+import com.example.marioneduapp.data.repository.PuzzleSessionRepository
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
 import java.util.Locale
@@ -39,13 +43,19 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Create the ViewModel using our existing factory.
-    val factory = remember(currentContext, imagePath) {
+    // Create dependencies using our existing factory pattern.
+    val factory = remember(currentContext) {
+        val imageRepository = PuzzleAssetRepository(
+            currentContext.applicationContext
+        )
+
+        val sessionRepository = PuzzleSessionRepository(
+            imageRepository = imageRepository,
+            pyramidGenerator = NumberPyramidGenerator()
+        )
+
         ImagePuzzleViewModelFactory(
-            repository = PuzzleAssetRepository(
-                currentContext.applicationContext
-            ),
-            initialImagePath = imagePath
+            repository = sessionRepository
         )
     }
 
@@ -53,24 +63,22 @@ fun GameScreen(
         factory = factory
     )
 
-    // Observe the game state.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Format elapsed seconds into mm:ss.
-    val minutes = uiState.elapsedSeconds / 60
-    val seconds = uiState.elapsedSeconds % 60
-
+    // Format elapsed seconds as mm:ss.
     val formattedTime = String.format(
         Locale.US,
         "%02d:%02d",
-        minutes,
-        seconds
+        uiState.elapsedSeconds / 60,
+        uiState.elapsedSeconds % 60
     )
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("Maths Adventure") })
+            TopAppBar(
+                title = { Text("Maths Adventure") }
+            )
         }
     ) { innerPadding ->
 
@@ -85,28 +93,29 @@ fun GameScreen(
 
             if (uiState.totalQuestions == 0) {
 
-                Text("No image puzzles available.")
+                Text("No puzzles available.")
 
             } else if (uiState.isComplete) {
 
-                // Show results after all questions are completed.
+                // Results for the entire mixed session.
                 Spacer(modifier = Modifier.height(32.dp))
 
                 Text(
                     text = "Round Complete!",
                     style = MaterialTheme.typography.headlineMedium
                 )
-                Spacer(modifier = Modifier.height(8.dp))
 
-                //Display score
+                Spacer(modifier = Modifier.height(16.dp))
+
                 Text(
-                    text = "Your score: ${uiState.score} / ${uiState.totalQuestions}",
+                    text = "Score: ${uiState.score} / ${uiState.totalQuestions}",
                     style = MaterialTheme.typography.titleLarge
                 )
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "Time completed: $formattedTime",
+                    text = "Time: $formattedTime",
                     style = MaterialTheme.typography.titleMedium
                 )
 
@@ -121,14 +130,16 @@ fun GameScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { navController.navigate("score") }
+                    onClick = {
+                        navController.navigate("score")
+                    }
                 ) {
                     Text("Go to Score History")
                 }
 
             } else {
 
-                // Display progress and current score.
+                // Progress information shared by both puzzle types.
                 Text(
                     text = "Question ${uiState.questionNumber} " +
                             "of ${uiState.totalQuestions}",
@@ -145,47 +156,83 @@ fun GameScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = "Score: ${uiState.score}",
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Display time
                 Text(
                     text = "Time: $formattedTime",
                     style = MaterialTheme.typography.titleMedium
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
                 val puzzle = uiState.selectedPuzzle
 
-                if (puzzle?.imageName != null) {
+                if (puzzle != null) {
 
-                    // Display our existing reusable image card.
-                    ImagePuzzleCard(
-                        imagePath = puzzle.imageName,
-                        feedback = uiState.feedback,
-                        answerSubmitted = uiState.answerSubmitted,
-                        onAnswerSubmitted = { answer ->
-                            puzzleViewModel.submitAnswer(answer)
+                    // A unique key prevents answer text from leaking
+                    // into another question or a new round.
+                    key(
+                        uiState.roundNumber,
+                        uiState.questionNumber
+                    ) {
+
+                        // Select the correct component for the puzzle.
+                        when (puzzle.type) {
+
+                            PuzzleType.IMAGE -> {
+
+                                val path = puzzle.imageName
+
+                                if (path != null) {
+                                    ImagePuzzleCard(
+                                        imagePath = path,
+                                        feedback = uiState.feedback,
+                                        answerSubmitted = uiState.answerSubmitted,
+                                        onAnswerSubmitted = { answer ->
+                                            puzzleViewModel.submitAnswer(answer)
+                                        }
+                                    )
+                                }
+                            }
+
+                            PuzzleType.PYRAMID -> {
+
+                                val pyramid = puzzle.pyramid
+
+                                if (pyramid != null) {
+                                    NumberPyramidCard(
+                                        pyramid = pyramid,
+                                        feedback = uiState.feedback,
+                                        answerSubmitted = uiState.answerSubmitted,
+                                        onAnswerSubmitted = { answer ->
+                                            puzzleViewModel.submitAnswer(answer)
+                                        }
+                                    )
+                                }
+                            }
+
+                            PuzzleType.CALCULATION -> {
+                                // We will add API calculations later.
+                                Text("Calculation puzzle coming soon.")
+                            }
                         }
-                    )
+                    }
                 }
 
-                // Only advance after the child submits.
+                // Move forward only after answering.
                 if (uiState.answerSubmitted) {
 
                     Spacer(modifier = Modifier.height(20.dp))
 
                     Button(
-                        onClick = {
-                            puzzleViewModel.nextPuzzle()
-                        }
+                        onClick = { puzzleViewModel.nextPuzzle() }
                     ) {
                         Text(
                             if (
