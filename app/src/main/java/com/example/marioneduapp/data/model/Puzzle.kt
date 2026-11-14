@@ -1,13 +1,13 @@
 package com.example.marioneduapp.data.model
 
-// Identifies how a puzzle should be displayed.
+// Identifies how a puzzle is displayed.
 enum class PuzzleType {
     CALCULATION,
     PYRAMID,
     IMAGE
 }
 
-// Common model for every type of maths puzzle.
+// Common model for every maths puzzle.
 data class Puzzle(
     val id: String,
     val level: Int,
@@ -15,12 +15,15 @@ data class Puzzle(
     val instruction: String,
     val correctAnswer: Int,
 
-    // Used only for image-based puzzles.
+    // PNG image puzzle.
     val imageName: String? = null,
 
-    // Used only for interactive Number Pyramid puzzles.
+    // Interactive Number Pyramid.
     val pyramid: NumberPyramid? = null,
 
-    // Reserved for future multiple-choice puzzles.
+    // API-generated calculation.
+    val calculation: MathsQuestion? = null,
+
+    // Reserved for future multiple-choice questions.
     val options: List<Int> = emptyList()
 )
