@@ -42,7 +42,7 @@ import java.util.Locale
 fun GameScreen(
     currentContext: Context,
     navController: NavHostController,
-    imagePath: String = "1/level01_pict01_2.png",
+    username: String,
     modifier: Modifier = Modifier
 ) {
 
@@ -104,6 +104,12 @@ fun GameScreen(
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Text(
+                text = "Player: $username",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             when {
 

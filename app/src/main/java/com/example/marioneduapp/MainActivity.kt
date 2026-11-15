@@ -1,5 +1,6 @@
 package com.example.marioneduapp
 
+import android.R.attr.type
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
@@ -33,9 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import androidx.room.Room
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.screen.GameScreen
@@ -59,30 +62,61 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+
 @Composable
 fun AppNav(
     currentContext: Context,
     modifier: Modifier = Modifier
-){
-    //obtain navControler
+) {
     val navController = rememberNavController()
-    //set navHost and routes
+
     NavHost(
         navController = navController,
-        startDestination = "game")
-    {
-            // define home route (landing)
-            composable("landing"){LandingScreen(navController)}
-            // define setting route
-            composable("setting"){SettingScreen(navController)}
-            // define game route
-            composable("game"){GameScreen(currentContext, navController)}
-            // define score route
-            composable("score"){ScoreScreen(navController)}
-            //define the TestDB route
-            composable("testDB"){TestDBScreen(currentContext)}
+        startDestination = "landing",
+        modifier = modifier
+    ) {
+
+        // The application now starts on Landing.
+        composable("landing") {
+            LandingScreen(navController)
+        }
+
+        composable("setting") {
+            SettingScreen(navController)
+        }
+
+        // Receive the validated username.
+        composable(
+            route = "game/{username}",
+            arguments = listOf(
+                navArgument("username") {
+                    type = NavType.StringType
+                }
+            )
+        ) { backStackEntry ->
+
+            val username = backStackEntry.arguments
+                ?.getString("username")
+                .orEmpty()
+
+            GameScreen(
+                currentContext = currentContext,
+                navController = navController,
+                username = username
+            )
+        }
+
+        composable("score") {
+            ScoreScreen(navController)
+        }
+
+        // Keep the Room testing screen for now.
+        composable("testDB") {
+            TestDBScreen(currentContext)
+        }
     }
 }
+
 
 @Composable
 fun TestDBScreen(currentContext: Context, modifier: Modifier = Modifier) {
