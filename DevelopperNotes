@@ -21,9 +21,9 @@
 
 **Learning:** I learned how HTTP GET requests, query parameters and JSON responses work.
 
-### 9–10 November
+## 9–10 November
 
-###Retrofit Integration
+### Retrofit Integration
 
 - Created `AdditionProblem.kt` and `MathsResponse.kt`.
 - Added Retrofit, Gson and internet permission.
@@ -51,3 +51,192 @@
 
 **Learning:** I understood why external API data needs to be transformed into consistent internal models before being displayed in the UI.
 
+## 11–12 November
+
+### Puzzle Models and Question Generation
+
+- Developed the common `MathsQuestion.kt` model to represent different arithmetic operations.
+- Created `Puzzle.kt` to represent different question types using a shared structure.
+- Defined three puzzle types: Calculation, Number Pyramid and Image Puzzle.
+- Implemented `NumberPyramid.kt` and `NumberPyramidGenerator.kt` to generate pyramid puzzles at runtime.
+- Used mathematical rules to calculate missing numbers and validate answers.
+- Organised image puzzles inside the project's assets folder by difficulty level.
+- Used image filenames to identify the correct answer for each puzzle.
+
+**Learning:** I learned how data classes and enums can represent different question types consistently. I also developed a better understanding of generating questions programmatically rather than hardcoding every exercise.
+
+### Puzzle Session Repository
+
+- Created `PuzzleSessionRepository.kt` to combine the three puzzle types into one session.
+- Implemented three difficulty levels: Easy, Medium and Hard.
+- Configured each level to contain ten questions:
+  - Three image puzzles.
+  - Three generated number pyramids.
+  - Four arithmetic calculations.
+- Randomised the question order for each session.
+- Integrated the MyMathKid API for arithmetic questions.
+- Added locally generated arithmetic questions as a fallback when API requests are unsuccessful.
+
+**Learning:** I learned how the Repository pattern can combine local resources, generated content and remote API data while keeping the UI independent of the data source.
+
+## 12–13 November
+
+### Game Session and State Management
+
+- Developed `ImagePuzzleViewModel.kt` to manage the complete puzzle session.
+- Used `StateFlow` to expose the current question, score, feedback and game status to the UI.
+- Implemented question progression and automatic results display after the final question.
+- Added a scoring system awarding one point for each correct answer.
+- Limited scoring to one submission per question.
+- Implemented a timer to measure the duration of each game session.
+- Added the ability to restart a round or choose another difficulty level.
+- Used coroutines to load questions and update the timer.
+
+**Learning:** I improved my understanding of state management in MVVM. I learned how a ViewModel can manage a complete game session while Jetpack Compose observes the state and automatically updates the interface.
+
+### Puzzle UI Components
+
+- Created individual Composable components for each puzzle type:
+  - `ImagePuzzleCard.kt`
+  - `NumberPyramidCard.kt`
+  - `CalculationPuzzleCard.kt`
+- Added numeric input fields for answers.
+- Implemented correct and incorrect answer feedback.
+- Created reusable buttons through `AdventureButton.kt`.
+- Organised puzzle components in a dedicated `ui/components/puzzle` package.
+- Improved consistency between puzzle layouts and controls.
+
+**Learning:** I learned how to divide a complex screen into smaller reusable Composables, making the project easier to understand, maintain and modify.
+
+## 13–14 November
+
+### Responsive Design – Portrait and Landscape
+
+- Used Android device orientation to create different layouts for portrait and landscape.
+- Developed the `isLandscape()` helper for responsive screen design.
+- Improved landscape gameplay by separating the player status panel from the puzzle area.
+- Adjusted puzzle dimensions, spacing and buttons to fit landscape screens.
+- Improved portrait gameplay by centring puzzle content vertically.
+- Reduced unnecessary scrolling and improved the use of available screen space.
+- Tested different puzzle types in both orientations using the Android emulator.
+
+**Learning:** I learned how screen orientation affects layout constraints in Jetpack Compose. I also understood the importance of adapting components to different screen sizes rather than simply displaying the same layout in every orientation.
+
+### Rotation and Input State Bug
+
+- Identified a bug where a typed answer disappeared when switching between portrait and landscape.
+- Discovered that different Composable layouts could maintain separate input values.
+- Moved the current answer into `ImagePuzzleViewModel` using the `answerText` property.
+- Added `updateAnswer()` to update the answer and `submitCurrentAnswer()` to validate it.
+- Updated all three puzzle components to receive the answer from the ViewModel.
+- Used state hoisting to create a single source of truth for typed answers.
+- Added the player's username to the gameplay status panel.
+- Tested input behaviour using a temporary debug text displaying the ViewModel's current answer.
+
+**Challenge:** An answer entered in landscape could disappear in portrait, while the original landscape value remained unchanged.
+
+**Solution:** Instead of keeping separate answer states inside the puzzle components, I moved the answer into the shared ViewModel.
+
+**Learning:** I gained a clearer understanding of state hoisting, recomposition and the ViewModel lifecycle. This helped me understand how to preserve consistent application state when the device orientation changes.
+
+## 14–15 November
+
+### Level Selection and Results Screen
+
+- Improved the Level Selection interface using three clearly differentiated difficulty cards.
+- Created `LevelSelectionContent.kt` as a reusable Composable.
+- Created `GameResultsContent.kt` to display the final score and completion time.
+- Added Play Again, Choose Another Level and Score History actions.
+- Adjusted these screens for portrait and landscape.
+- Continued separating UI presentation from game logic.
+
+**Learning:** I learned how reusable Composables improve code organisation and how callbacks allow child components to communicate user actions without directly accessing a ViewModel.
+
+### Application Theme and Colour Management
+
+- Organised the application's colour palette in the existing `Color.kt`.
+- Updated the Material 3 theme to support light and dark appearance.
+- Added a System theme option to follow the device settings.
+- Applied the selected theme above the navigation system so it affects the whole application.
+- Identified and corrected contrast issues in the Landing and Settings screens.
+- Updated `AdventureButton.kt` to provide more readable enabled and disabled button states.
+- Replaced fixed background and text colours with Material Theme colours where appropriate.
+
+**Learning:** I learned how Material 3 colour schemes work and why accessibility and contrast are important for an educational application.
+
+### Landing Screen Improvements
+
+- Improved the Landing screen's visual design and responsiveness.
+- Added username validation and a nickname character limit.
+- Preserved the entered username during normal device rotation.
+- Used navigation arguments to pass the username to the Game screen.
+- Updated the Landing screen to support light and dark themes.
+
+**Learning:** I improved my understanding of form validation, `rememberSaveable`, navigation arguments and theme-aware interface development.
+
+### Settings and Preferences
+
+- Created `AppPreferences.kt` using Android `SharedPreferences`.
+- Implemented three user preferences:
+  - Appearance: Light, Dark or System.
+  - Background music: On or Off.
+  - Sound effects: On or Off.
+- Configured background music to be disabled by default.
+- Configured sound effects to be enabled by default.
+- Updated `MainActivity.kt` to load saved preferences when the application starts.
+- Connected Settings controls to persistent preference storage.
+- Ensured the two audio settings can be controlled independently.
+- Prepared the audio preferences for future integration with actual playback.
+
+**Learning:** I learned how `SharedPreferences` stores small application settings and how Compose state can update the interface immediately while preferences are saved locally.
+
+**Pending:** Background music and sound effects are not implemented yet. The current switches only control saved preferences.
+
+### Settings Landscape Optimisation
+
+- Identified that the initial Settings layout required scrolling in landscape.
+- Redesigned the landscape interface to display Appearance and Audio settings side by side.
+- Reduced spacing and used compact controls to make better use of limited screen height.
+- Kept a separate portrait layout with vertically arranged settings.
+
+**Learning:** I learned that responsive design requires considering both screen width and height. A layout that works well in portrait may need a different structure in landscape.
+
+**Verification:** Final confirmation that the new landscape layout fits without scrolling is still pending.
+
+---
+
+## Current Development Status – 15 November 2026
+
+### Implemented
+
+- Kotlin Android application using Jetpack Compose and Navigation Compose.
+- MVVM architecture with ViewModels, StateFlow and Repositories.
+- Retrofit integration with the MyMathKid API.
+- Local arithmetic fallback for unsuccessful API requests.
+- Three difficulty levels with ten questions per level.
+- Image puzzles, number pyramids and arithmetic challenges.
+- Scoring, timer, answer validation and feedback.
+- Username input and navigation.
+- Responsive portrait and landscape gameplay.
+- Shared answer state across orientation changes.
+- Level Selection and Results interfaces.
+- Light, Dark and System appearance options.
+- Persistent appearance, music and sound-effects preferences.
+- Room database structure and temporary database testing functionality.
+
+### Remaining Development
+
+1. **Room integration:** Automatically save completed game sessions with username, difficulty, score, duration and date.
+2. **Score History:** Display saved results organised by difficulty and date, including the highest score per level.
+3. **Reset Progress:** Add a confirmation dialog before deleting saved results.
+4. **Audio:** Implement background music and sounds for correct and incorrect answers.
+5. **Testing:** Expand unit tests and verify game logic, orientation changes, API fallback, database operations and navigation.
+6. **Accessibility and Ethics:** Review text contrast, usability, feedback, privacy and inclusive design.
+7. **Documentation:** Update the README, record testing evidence and complete the ethical self-reflection.
+8. **Submission:** Prepare the final Android Studio ZIP, GitHub repository link, reflection PDF and AI-generated material declaration.
+
+### AI Assistance
+
+Generative AI has been used as a learning and development support tool to explain Kotlin and Jetpack Compose concepts, discuss application architecture, suggest implementations and troubleshoot errors. Suggested code has been reviewed and tested during development.
+
+AI assistance will be acknowledged in the assessment submission according to the university's academic integrity requirements.
