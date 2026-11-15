@@ -199,7 +199,7 @@ fun AppNav(
 
     NavHost(
         navController = navController,
-        startDestination = "landing",
+        startDestination = "testDB",
         modifier = modifier
     ) {
 
