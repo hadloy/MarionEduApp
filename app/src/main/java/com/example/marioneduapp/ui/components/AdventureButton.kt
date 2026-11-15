@@ -12,12 +12,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.marioneduapp.ui.theme.AdventureDisabledText
-import com.example.marioneduapp.ui.theme.AdventureLightLavender
 
-// Reusable button for the entire Maths Adventure app.
+/**
+ * Shared button used throughout Maths Adventure.
+ *
+ * All buttons use MaterialTheme colours so they adapt
+ * automatically when the player changes between themes.
+ */
 @Composable
 fun AdventureButton(
     text: String,
@@ -27,17 +31,25 @@ fun AdventureButton(
     compact: Boolean = false,
     secondary: Boolean = false
 ) {
+
+    // Get the colours belonging to the selected theme.
     val colors = MaterialTheme.colorScheme
+
+    // Consistent shape and height for every screen.
+    val buttonShape = RoundedCornerShape(14.dp)
 
     val buttonModifier = modifier
         .widthIn(max = 500.dp)
         .fillMaxWidth()
         .height(if (compact) 44.dp else 48.dp)
 
-    val buttonShape = RoundedCornerShape(14.dp)
+    // Keep disabled controls readable in both themes.
+    val disabledBackground = colors.surfaceVariant
+    val disabledForeground = colors.onSurfaceVariant
 
     if (secondary) {
 
+        // Secondary action: outlined rather than filled.
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
@@ -48,14 +60,15 @@ fun AdventureButton(
                 color = if (enabled) {
                     colors.primary
                 } else {
-                    AdventureDisabledText
+                    colors.onSurfaceVariant
                 }
             ),
             colors = ButtonDefaults.outlinedButtonColors(
                 contentColor = colors.primary,
-                disabledContentColor = AdventureDisabledText
+                disabledContentColor = disabledForeground
             )
         ) {
+
             Text(
                 text = text,
                 fontWeight = FontWeight.SemiBold
@@ -64,6 +77,7 @@ fun AdventureButton(
 
     } else {
 
+        // Primary action: filled with the theme's primary colour.
         Button(
             onClick = onClick,
             enabled = enabled,
@@ -72,10 +86,13 @@ fun AdventureButton(
             colors = ButtonDefaults.buttonColors(
                 containerColor = colors.primary,
                 contentColor = colors.onPrimary,
-                disabledContainerColor = AdventureLightLavender,
-                disabledContentColor = AdventureDisabledText
+
+                // Disabled colours must remain readable.
+                disabledContainerColor = disabledBackground,
+                disabledContentColor = disabledForeground
             )
         ) {
+
             Text(
                 text = text,
                 fontWeight = FontWeight.SemiBold

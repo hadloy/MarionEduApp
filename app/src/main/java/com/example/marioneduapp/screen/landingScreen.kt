@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,75 +29,117 @@ import androidx.navigation.NavHostController
 import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.isLandscape
 
+/**
+ * First screen of Maths Adventure.
+ *
+ * Collects a nickname and sends it to the game using Navigation.
+ * The screen adapts its layout to portrait and landscape.
+ */
 @Composable
 fun LandingScreen(
     navController: NavHostController,
     modifier: Modifier = Modifier
 ) {
 
-    // Keep username during screen rotation.
+    // Preserve the username during ordinary device rotation.
     var username by rememberSaveable {
         mutableStateOf("")
     }
 
-    // Show validation errors when needed.
+    // Control when the validation error is displayed.
     var showError by rememberSaveable {
         mutableStateOf(false)
     }
 
     val landscape = isLandscape()
 
-    // Validate the name and navigate to the game.
+    // Validate the nickname before navigating.
     val startAdventure: () -> Unit = {
 
-        val cleanUsername = username.trim()
+        val cleanName = username.trim()
 
-        if (cleanUsername.isBlank()) {
-
+        if (cleanName.isBlank()) {
             showError = true
-
         } else {
-
-            val encodedName = Uri.encode(cleanUsername)
-
-            navController.navigate("game/$encodedName")
+            // Encode the nickname so spaces and special
+            // characters work correctly in a navigation route.
+            navController.navigate(
+                "game/${Uri.encode(cleanName)}"
+            )
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(
-                horizontal = 20.dp,
-                vertical = if (landscape) 8.dp else 20.dp
-            ),
-        contentAlignment = Alignment.Center
+    // Surface applies the theme background AND content colour.
+    // This fixes the white background in dark mode.
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
     ) {
 
-        if (landscape) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = 20.dp,
+                    vertical = if (landscape) 8.dp else 20.dp
+                ),
+            contentAlignment = Alignment.Center
+        ) {
 
-            // LANDSCAPE: Welcome left, form right.
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (landscape) {
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                // LANDSCAPE: Welcome on left, form on right.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
 
-                    LandingWelcome(compact = true)
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LandingWelcome(compact = true)
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        LandingForm(
+                            username = username,
+                            onUsernameChange = {
+                                username = it
+                                showError = false
+                            },
+                            showError = showError,
+                            compact = true,
+                            onStart = startAdventure,
+                            onSettings = {
+                                navController.navigate("setting")
+                            }
+                        )
+                    }
                 }
 
+            } else {
+
+                // PORTRAIT: Welcome above the username form.
                 Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(
+                        24.dp,
+                        Alignment.CenterVertically
+                    )
                 ) {
+
+                    LandingWelcome(compact = false)
 
                     LandingForm(
                         username = username,
@@ -106,7 +148,7 @@ fun LandingScreen(
                             showError = false
                         },
                         showError = showError,
-                        compact = true,
+                        compact = false,
                         onStart = startAdventure,
                         onSettings = {
                             navController.navigate("setting")
@@ -114,45 +156,13 @@ fun LandingScreen(
                     )
                 }
             }
-
-        } else {
-
-            // PORTRAIT: Welcome above form.
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(
-                    24.dp,
-                    Alignment.CenterVertically
-                )
-            ){
-
-                LandingWelcome(compact = false)
-
-                LandingForm(
-                    username = username,
-                    onUsernameChange = {
-                        username = it
-                        showError = false
-                    },
-                    showError = showError,
-                    compact = false,
-                    onStart = startAdventure,
-                    onSettings = {
-                        navController.navigate("setting")
-                    }
-                )
-            }
         }
     }
 }
 
-// ---------------------------------------------------------
-// WELCOME CONTENT
-// ---------------------------------------------------------
-
+/**
+ * Welcome section shared between portrait and landscape.
+ */
 @Composable
 private fun LandingWelcome(
     compact: Boolean
@@ -167,21 +177,22 @@ private fun LandingWelcome(
 
         Text(
             text = "+  −  ×  ÷",
-            style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.Bold
         )
 
         Text(
             text = "Maths Adventure",
+            color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
 
         Text(
             text = "Ready for your next adventure?",
+            color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center
         )
@@ -189,18 +200,20 @@ private fun LandingWelcome(
         if (!compact) {
             Text(
                 text = "Solve puzzles, explore numbers and have fun!",
-                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
         }
     }
 }
 
-// ---------------------------------------------------------
-// USERNAME AND ACTION BUTTONS
-// ---------------------------------------------------------
-
+/**
+ * Username input and actions.
+ *
+ * This function receives state from LandingScreen, keeping
+ * the same username when the layout changes orientation.
+ */
 @Composable
 private fun LandingForm(
     username: String,
@@ -223,23 +236,29 @@ private fun LandingForm(
 
         Text(
             text = "What's your name?",
+            color = MaterialTheme.colorScheme.onBackground,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold
         )
 
         OutlinedTextField(
             value = username,
-            onValueChange = { newValue ->
+            onValueChange = { value ->
 
+                // Limit the name to 20 characters.
                 if (
-                    newValue.length <= 20 &&
-                    '\n' !in newValue
+                    value.length <= 20 &&
+                    '\n' !in value
                 ) {
-                    onUsernameChange(newValue)
+                    onUsernameChange(value)
                 }
             },
-            label = { Text("Your name or nickname") },
-            placeholder = { Text("e.g. MathsExplorer") },
+            label = {
+                Text("Your name or nickname")
+            },
+            placeholder = {
+                Text("e.g. MathsExplorer")
+            },
             singleLine = true,
             isError = showError,
             supportingText = {
@@ -252,14 +271,14 @@ private fun LandingForm(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Primary purple button.
+        // Primary action.
         AdventureButton(
             text = "Start Adventure",
             compact = compact,
             onClick = onStart
         )
 
-        // Secondary outlined button.
+        // Secondary action.
         AdventureButton(
             text = "Settings",
             secondary = true,
