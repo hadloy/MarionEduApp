@@ -29,15 +29,13 @@ import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.isLandscape
 
 /**
- * Maths Adventure Settings screen.
+ * Settings screen for Maths Adventure.
  *
- * The screen displays three preferences:
- * 1. Appearance: Light, Dark or System
- * 2. Background music: On or Off
- * 3. Sound effects: On or Off
+ * Portrait uses vertically stacked settings.
+ * Landscape places Appearance and Audio side by side,
+ * avoiding unnecessary vertical scrolling.
  *
- * MainActivity owns the current values and saves them.
- * This screen only displays the values and reports changes.
+ * Preferences are still saved by MainActivity.
  */
 @Composable
 fun SettingScreen(
@@ -50,104 +48,149 @@ fun SettingScreen(
     onSoundEffectsEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
-    // Detect orientation using our existing helper.
     val landscape = isLandscape()
 
-    // Surface gives the entire page the correct theme colours.
+    // Use the theme's background and foreground colours.
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) {
+        if (landscape) {
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(
-                    horizontal = 20.dp,
-                    vertical = if (landscape) 8.dp else 20.dp
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-
-            // Scrolling remains available on smaller devices.
+            // LANDSCAPE LAYOUT
+            // Two columns reduce the overall screen height.
             Column(
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(
-                    if (landscape) 10.dp else 16.dp
-                )
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-
-                // PAGE TITLE
                 Text(
                     text = "Settings",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
 
-                Text(
-                    text = "Personalise your Maths Adventure",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SettingsCard(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Appearance",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        // Stack theme options in the left card.
+                        ThemeOption(
+                            title = "Light",
+                            value = AppPreferences.THEME_LIGHT,
+                            selectedValue = themeMode,
+                            onSelect = onThemeModeChange
+                        )
+
+                        ThemeOption(
+                            title = "Dark",
+                            value = AppPreferences.THEME_DARK,
+                            selectedValue = themeMode,
+                            onSelect = onThemeModeChange
+                        )
+
+                        ThemeOption(
+                            title = "System",
+                            value = AppPreferences.THEME_SYSTEM,
+                            selectedValue = themeMode,
+                            onSelect = onThemeModeChange
+                        )
+                    }
+
+                    SettingsCard(
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "Audio",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        AudioSettingRow(
+                            title = "Music",
+                            description = null,
+                            checked = musicEnabled,
+                            onCheckedChange = onMusicEnabledChange
+                        )
+
+                        AudioSettingRow(
+                            title = "Sound effects",
+                            description = null,
+                            checked = soundEffectsEnabled,
+                            onCheckedChange = onSoundEffectsEnabledChange
+                        )
+                    }
+                }
+
+                // Keep Back visible below the two cards.
+                AdventureButton(
+                    text = "Back",
+                    compact = true,
+                    secondary = true,
+                    onClick = {
+                        if (!navController.popBackStack()) {
+                            navController.navigate("landing")
+                        }
+                    }
                 )
+            }
 
-                // APPEARANCE SETTINGS
-                SettingsCard {
+        } else {
 
+            // PORTRAIT LAYOUT
+            // Keep the spacious vertical design.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
                     Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.titleLarge,
+                        text = "Settings",
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        text = "Choose your preferred colour theme.",
-                        style = MaterialTheme.typography.bodySmall
+                        text = "Personalise your Maths Adventure",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    if (landscape) {
+                    SettingsCard {
+                        Text(
+                            text = "Appearance",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                        // Landscape: choices side by side.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement =
-                                Arrangement.spacedBy(6.dp)
-                        ) {
+                        Text(
+                            text = "Choose your preferred colour theme.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
 
-                            ThemeOption(
-                                title = "Light",
-                                value = AppPreferences.THEME_LIGHT,
-                                selectedValue = themeMode,
-                                onSelect = onThemeModeChange,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            ThemeOption(
-                                title = "Dark",
-                                value = AppPreferences.THEME_DARK,
-                                selectedValue = themeMode,
-                                onSelect = onThemeModeChange,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            ThemeOption(
-                                title = "System",
-                                value = AppPreferences.THEME_SYSTEM,
-                                selectedValue = themeMode,
-                                onSelect = onThemeModeChange,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-
-                    } else {
-
-                        // Portrait: choices stacked vertically.
                         ThemeOption(
                             title = "Light mode",
                             value = AppPreferences.THEME_LIGHT,
@@ -169,74 +212,65 @@ fun SettingScreen(
                             onSelect = onThemeModeChange
                         )
                     }
-                }
 
-                // AUDIO SETTINGS
-                SettingsCard {
+                    SettingsCard {
+                        Text(
+                            text = "Audio",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                    Text(
-                        text = "Audio",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                        AudioSettingRow(
+                            title = "Background music",
+                            description = "Gentle music during gameplay",
+                            checked = musicEnabled,
+                            onCheckedChange = onMusicEnabledChange
+                        )
 
-                    // Music preference will control looping
-                    // background music once playback is implemented.
-                    AudioSettingRow(
-                        title = "Background music",
-                        description = "Gentle music during gameplay",
-                        checked = musicEnabled,
-                        onCheckedChange = onMusicEnabledChange
-                    )
-
-                    // This preference will control correct and
-                    // incorrect answer sounds in a later step.
-                    AudioSettingRow(
-                        title = "Sound effects",
-                        description = "Sounds for correct and incorrect answers",
-                        checked = soundEffectsEnabled,
-                        onCheckedChange = onSoundEffectsEnabledChange
-                    )
-                }
-
-                // Return to the previous screen.
-                AdventureButton(
-                    text = "Back",
-                    secondary = true,
-                    compact = landscape,
-                    onClick = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate("landing")
-                        }
+                        AudioSettingRow(
+                            title = "Sound effects",
+                            description = "Correct and incorrect answer sounds",
+                            checked = soundEffectsEnabled,
+                            onCheckedChange = onSoundEffectsEnabledChange
+                        )
                     }
-                )
+
+                    AdventureButton(
+                        text = "Back",
+                        secondary = true,
+                        onClick = {
+                            if (!navController.popBackStack()) {
+                                navController.navigate("landing")
+                            }
+                        }
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Reusable Settings card.
+ * A reusable card containing related settings.
  *
- * Uses the active Material 3 theme rather than
- * defining separate fixed light/dark colours.
+ * The optional modifier lets landscape give
+ * each card half of the available width.
  */
 @Composable
 private fun SettingsCard(
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             content()
         }
@@ -244,10 +278,10 @@ private fun SettingsCard(
 }
 
 /**
- * One appearance choice.
+ * Theme radio option.
  *
- * selectedValue is the current preference.
- * onSelect reports changes back to MainActivity.
+ * The selected value is managed in MainActivity
+ * and saved through AppPreferences.
  */
 @Composable
 private fun ThemeOption(
@@ -257,7 +291,6 @@ private fun ThemeOption(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -267,7 +300,6 @@ private fun ThemeOption(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-
         RadioButton(
             selected = selectedValue == value,
             onClick = {
@@ -277,58 +309,53 @@ private fun ThemeOption(
 
         Text(
             text = title,
-            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium
         )
     }
 }
 
 /**
- * One audio setting with a switch.
+ * A switch for one audio preference.
  *
- * This component has no local state.
- * It always receives the current saved value.
+ * We keep the music and sound effects independent
+ * so the player can choose either one.
  */
 @Composable
 private fun AudioSettingRow(
     title: String,
-    description: String,
+    description: String?,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
-                // Allow tapping anywhere in the row.
                 onCheckedChange(!checked)
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
-        // Give the description most of the horizontal space.
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium
             )
 
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
 
-        // Material 3 switch follows the selected theme.
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange
