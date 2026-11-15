@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,14 +25,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.MathsQuestion
+import com.example.marioneduapp.ui.components.AdventureButton
 
-// Maths Adventure colour palette
-private val PuzzlePurple = Color(0xFF6255D8)
-private val PuzzleLavender = Color(0xFFDAD1FA)
-private val PuzzleMint = Color(0xFFCDEDE3)
-private val PuzzleDarkPurple = Color(0xFF382A78)
+private val Purple = Color(0xFF6255D8)
+private val Lavender = Color(0xFFDAD1FA)
+private val Mint = Color(0xFFCDEDE3)
+private val DarkPurple = Color(0xFF382A78)
 
 @Composable
 fun CalculationPuzzleCard(
@@ -43,10 +41,9 @@ fun CalculationPuzzleCard(
     feedback: String?,
     answerSubmitted: Boolean,
     onAnswerSubmitted: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
-
-    // Reset input when a different calculation is displayed.
     var answerText by rememberSaveable(
         question.id,
         question.operation
@@ -54,7 +51,6 @@ fun CalculationPuzzleCard(
         mutableStateOf("")
     }
 
-    // Convert the API operation to a maths symbol.
     val symbol = when (question.operation) {
         "addition" -> "+"
         "subtraction" -> "−"
@@ -63,68 +59,76 @@ fun CalculationPuzzleCard(
         else -> "?"
     }
 
+    val tileWidth = if (compact) 60.dp else 72.dp
+    val tileHeight = if (compact) 48.dp else 72.dp
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(
+            if (compact) 10.dp else 20.dp
+        )
     ) {
+        if (compact) {
+            Text(
+                "Solve the calculation",
+                style = MaterialTheme.typography.titleSmall
+            )
+        } else {
+            Text(
+                "Maths Challenge",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
 
-        // Title
-        Text(
-            text = "Maths Challenge",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold
-        )
+            Text(
+                "Solve the calculation",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Solve the calculation",
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        // The equation uses blocks matching Number Pyramid.
         Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            CalculationNumberTile(
-                number = question.firstNumber,
-                backgroundColor = PuzzlePurple,
-                textColor = Color.White
+            NumberTile(
+                question.firstNumber,
+                Purple,
+                Color.White,
+                tileWidth,
+                tileHeight,
+                compact
             )
 
             Text(
-                text = symbol,
-                style = MaterialTheme.typography.headlineSmall,
+                symbol,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            CalculationNumberTile(
-                number = question.secondNumber,
-                backgroundColor = PuzzleLavender,
-                textColor = PuzzleDarkPurple
+            NumberTile(
+                question.secondNumber,
+                Lavender,
+                DarkPurple,
+                tileWidth,
+                tileHeight,
+                compact
             )
 
             Text(
-                text = "=",
-                style = MaterialTheme.typography.headlineSmall,
+                "=",
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            // Editable answer block
             BasicTextField(
                 value = answerText,
-                onValueChange = { newValue ->
-
-                    // Allow digits and an optional minus sign.
+                onValueChange = { value ->
                     if (
-                        newValue.length <= 8 &&
-                        newValue.matches(Regex("-?\\d*"))
+                        value.length <= 8 &&
+                        value.matches(Regex("""-?\d*"""))
                     ) {
-                        answerText = newValue
+                        answerText = value
                     }
                 },
                 enabled = !answerSubmitted,
@@ -133,134 +137,97 @@ fun CalculationPuzzleCard(
                     keyboardType = KeyboardType.Number
                 ),
                 textStyle = TextStyle(
-                    color = PuzzleDarkPurple,
+                    color = DarkPurple,
                     fontSize = MaterialTheme.typography
-                        .headlineMedium.fontSize,
+                        .titleLarge.fontSize,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 ),
                 modifier = Modifier
-                    .size(width = 76.dp, height = 72.dp)
+                    .size(
+                        width = tileWidth,
+                        height = tileHeight
+                    )
                     .background(
-                        PuzzleMint,
+                        Mint,
                         RoundedCornerShape(12.dp)
                     )
                     .border(
-                        width = 2.dp,
-                        color = PuzzlePurple,
-                        shape = RoundedCornerShape(12.dp)
+                        2.dp,
+                        Purple,
+                        RoundedCornerShape(12.dp)
                     ),
                 decorationBox = { innerTextField ->
-
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-
-                        // Show ? until the player enters a value.
+                    Box(contentAlignment = Alignment.Center) {
                         if (answerText.isEmpty()) {
                             Text(
-                                text = "?",
-                                color = PuzzleDarkPurple,
+                                "?",
                                 style = MaterialTheme.typography
-                                    .headlineMedium,
-                                fontWeight = FontWeight.Bold
+                                    .titleLarge,
+                                color = DarkPurple
                             )
                         }
-
                         innerTextField()
                     }
                 }
             )
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Enter your answer in the green block",
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Send the answer to GameScreen/ViewModel.
-        Button(
-            onClick = {
-                answerText.toIntOrNull()?.let { answer ->
-                    onAnswerSubmitted(answer)
-                }
-            },
-            enabled = !answerSubmitted &&
-                    answerText.toIntOrNull() != null,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Submit Answer")
+        if (!compact) {
+            Text(
+                "Enter your answer in the green block",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
 
-        // Display feedback after submission.
+        AdventureButton(
+            text = "Submit Answer",
+            compact = compact,
+            enabled = !answerSubmitted &&
+                    answerText.toIntOrNull() != null,
+            onClick = {
+                answerText.toIntOrNull()?.let(onAnswerSubmitted)
+            }
+        )
+
         if (feedback != null) {
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             Text(
-                text = feedback,
-                style = MaterialTheme.typography.bodyLarge,
+                feedback,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
         }
     }
 }
 
-// Reusable number tile, similar to the Number Pyramid.
 @Composable
-private fun CalculationNumberTile(
+private fun NumberTile(
     number: Int,
-    backgroundColor: Color,
-    textColor: Color
+    background: Color,
+    foreground: Color,
+    width: Dp,
+    height: Dp,
+    compact: Boolean
 ) {
-
     Box(
         modifier = Modifier
-            .size(width = 62.dp, height = 72.dp)
+            .size(width = width, height = height)
             .background(
-                backgroundColor,
+                background,
                 RoundedCornerShape(12.dp)
             ),
         contentAlignment = Alignment.Center
     ) {
-
         Text(
             text = number.toString(),
-            color = textColor,
-            style = MaterialTheme.typography.headlineMedium,
+            color = foreground,
+            style = if (compact) {
+                MaterialTheme.typography.titleLarge
+            } else {
+                MaterialTheme.typography.headlineMedium
+            },
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(
-    showBackground = true
-)
-@Composable
-private fun CalculationPuzzleCardPreview() {
-
-    val sampleQuestion = MathsQuestion(
-        id = "preview_1",
-        operation = "multiplication",
-        firstNumber = 7,
-        secondNumber = 8,
-        correctAnswer = 56
-    )
-
-    MaterialTheme {
-
-        CalculationPuzzleCard(
-            question = sampleQuestion,
-            feedback = null,
-            answerSubmitted = false,
-            onAnswerSubmitted = {}
+            maxLines = 1
         )
     }
 }

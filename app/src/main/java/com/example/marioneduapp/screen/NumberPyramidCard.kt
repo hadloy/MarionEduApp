@@ -1,18 +1,17 @@
 package com.example.marioneduapp.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,11 +21,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.NumberPyramid
+import com.example.marioneduapp.ui.components.AdventureButton
+
+private val Purple = Color(0xFF6255D8)
+private val Lavender = Color(0xFFDAD1FA)
+private val Mint = Color(0xFFCDEDE3)
+private val DarkPurple = Color(0xFF382A78)
 
 @Composable
 fun NumberPyramidCard(
@@ -34,183 +41,175 @@ fun NumberPyramidCard(
     feedback: String?,
     answerSubmitted: Boolean,
     onAnswerSubmitted: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
-
-    // Keep the entered answer during ordinary screen rotation.
     var answerText by rememberSaveable(pyramid) {
         mutableStateOf("")
     }
 
+    val tileWidth = if (compact) 72.dp else 84.dp
+    val tileHeight = if (compact) 44.dp else 64.dp
+    val gap = if (compact) 4.dp else 8.dp
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(gap)
     ) {
-
         Text(
-            text = "Number Pyramid",
-            style = MaterialTheme.typography.titleLarge
+            "Number Pyramid",
+            style = if (compact) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleLarge
+            },
+            fontWeight = FontWeight.Bold
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        if (!compact) {
+            Text(
+                "Each block is the sum of the two below it.",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+        }
 
-        Text(
-            text = "Each block is the sum of the two below it.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
+        PyramidTile(
+            pyramid.topNumber,
+            Purple,
+            Color.White,
+            tileWidth,
+            tileHeight
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Top block
-        PyramidNumberTile(
-            number = pyramid.topNumber,
-            color = Color(0xFF6255D8),
-            textColor = Color.White
-        )
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Middle row: one of the two tiles is editable.
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             pyramid.middleRow.forEachIndexed { index, number ->
-
                 if (index == pyramid.missingIndex) {
-
-
-                    OutlinedTextField(
+                    BasicTextField(
                         value = answerText,
                         onValueChange = { value ->
-                            if (value.all { it.isDigit() } && value.length <= 4) {
+                            if (
+                                value.length <= 4 &&
+                                value.all { it.isDigit() }
+                            ) {
                                 answerText = value
                             }
                         },
                         enabled = !answerSubmitted,
+                        singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = "?",
-                                modifier = Modifier.fillMaxWidth(),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        },
-                        textStyle = MaterialTheme.typography.titleLarge.copy(
-                            textAlign = TextAlign.Center,
-                            fontWeight = FontWeight.Bold
+                        textStyle = TextStyle(
+                            color = DarkPurple,
+                            fontSize = MaterialTheme.typography
+                                .titleLarge.fontSize,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
                         ),
-                        modifier = Modifier.size(
-                            width = 84.dp,
-                            height = 64.dp
-                        )
+                        modifier = Modifier
+                            .size(
+                                width = tileWidth,
+                                height = tileHeight
+                            )
+                            .background(
+                                Mint,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .border(
+                                2.dp,
+                                Purple,
+                                RoundedCornerShape(12.dp)
+                            ),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.Center) {
+                                if (answerText.isEmpty()) {
+                                    Text(
+                                        "?",
+                                        style = MaterialTheme.typography
+                                            .titleLarge,
+                                        color = DarkPurple
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
                     )
-
-
                 } else {
-
-                    PyramidNumberTile(
-                        number = number,
-                        color = Color(0xFFDAD1FA),
-                        textColor = Color(0xFF382A78)
+                    PyramidTile(
+                        number,
+                        Lavender,
+                        DarkPurple,
+                        tileWidth,
+                        tileHeight
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Bottom row: all numbers are visible.
         Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(gap)
         ) {
             pyramid.bottomRow.forEach { number ->
-                PyramidNumberTile(
-                    number = number,
-                    color = Color(0xFFCDEDE3),
-                    textColor = Color(0xFF23544B)
+                PyramidTile(
+                    number,
+                    Mint,
+                    Color(0xFF23544B),
+                    tileWidth,
+                    tileHeight
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Submit the answer once.
-        Button(
-            onClick = {
-                answerText.toIntOrNull()?.let { answer ->
-                    onAnswerSubmitted(answer)
-                }
-            },
+        AdventureButton(
+            text = "Submit Answer",
+            compact = compact,
             enabled = !answerSubmitted &&
                     answerText.toIntOrNull() != null,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Submit Answer")
-        }
+            onClick = {
+                answerText.toIntOrNull()?.let(onAnswerSubmitted)
+            }
+        )
 
         if (feedback != null) {
-            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = feedback,
-                style = MaterialTheme.typography.bodyLarge
+                feedback,
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center
             )
         }
     }
 }
 
-// Reusable tile for the numbered blocks.
 @Composable
-private fun PyramidNumberTile(
+private fun PyramidTile(
     number: Int,
-    color: Color,
-    textColor: Color
+    background: Color,
+    foreground: Color,
+    width: Dp,
+    height: Dp
 ) {
-    Column(
+    Box(
         modifier = Modifier
-            .size(width = 84.dp, height = 64.dp)
+            .size(
+                width = width,
+                height = height
+            )
             .background(
-                color = color,
-                shape = RoundedCornerShape(12.dp)
+                background,
+                RoundedCornerShape(12.dp)
             ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        contentAlignment = Alignment.Center
     ) {
         Text(
-            text = number.toString(),
-            color = textColor,
+            number.toString(),
+            color = foreground,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.titleLarge
-        )
-    }
-}
-
-//TEST
-
-@androidx.compose.ui.tooling.preview.Preview(
-    showBackground = true
-)
-@Composable
-private fun NumberPyramidCardPreview() {
-
-    val pyramid = NumberPyramid(
-        bottomRow = listOf(4, 7, 1),
-        middleRow = listOf(11, 8),
-        topNumber = 19,
-        missingIndex = 1,
-        correctAnswer = 8
-    )
-
-    MaterialTheme {
-        NumberPyramidCard(
-            pyramid = pyramid,
-            feedback = null,
-            answerSubmitted = false,
-            onAnswerSubmitted = {}
+            maxLines = 1
         )
     }
 }

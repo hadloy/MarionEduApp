@@ -1,17 +1,22 @@
 package com.example.marioneduapp.screen
 
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -21,8 +26,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,6 +40,9 @@ import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
+import com.example.marioneduapp.ui.components.AdventureButton
+import com.example.marioneduapp.ui.components.isLandscape
+import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
 import java.util.Locale
@@ -45,25 +55,26 @@ fun GameScreen(
     username: String,
     modifier: Modifier = Modifier
 ) {
+    val landscape = isLandscape()
 
-    // Build our Repository dependencies.
+    // Preserve saveable answer state between orientations.
+    val puzzleStateHolder = rememberSaveableStateHolder()
+
+    // Create the repositories and ViewModel factory.
     val factory = remember(currentContext) {
-
-        val imageRepository = PuzzleAssetRepository(
-            currentContext.applicationContext
-        )
-
-        val mathsRepository = MathsRepository(
-            RetrofitClient.apiService
-        )
-
         val sessionRepository = PuzzleSessionRepository(
-            imageRepository = imageRepository,
+            imageRepository = PuzzleAssetRepository(
+                currentContext.applicationContext
+            ),
             pyramidGenerator = NumberPyramidGenerator(),
-            mathsRepository = mathsRepository
+            mathsRepository = MathsRepository(
+                RetrofitClient.apiService
+            )
         )
 
-        ImagePuzzleViewModelFactory(sessionRepository)
+        ImagePuzzleViewModelFactory(
+            repository = sessionRepository
+        )
     }
 
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
@@ -80,7 +91,6 @@ fun GameScreen(
         uiState.elapsedSeconds % 60
     )
 
-    // Convert the selected number into a readable level name.
     val levelName = when (uiState.selectedLevel) {
         1 -> "Easy"
         2 -> "Medium"
@@ -90,286 +100,462 @@ fun GameScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Maths Adventure") }
-            )
+            // Save vertical space in landscape.
+            if (!landscape) {
+                TopAppBar(
+                    title = { Text("Maths Adventure") }
+                )
+            }
         }
     ) { innerPadding ->
 
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "Player: $username",
-                style = MaterialTheme.typography.bodyMedium
-            )
+        when {
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            when {
-
-                // No level selected: show the difficulty menu.
-                uiState.selectedLevel == null -> {
-
-                    Text(
-                        text = "Choose Your Adventure",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text("Select your difficulty to begin.")
-
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    Button(
-                        onClick = { puzzleViewModel.startLevel(1) },
-                        modifier = Modifier.fillMaxWidth()
+            // LEVEL SELECTION
+            uiState.selectedLevel == null -> {
+                Box(
+                    modifier = modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Level 1 - Easy")
-                    }
+                        Text(
+                            "Welcome, $username!",
+                            style = MaterialTheme.typography.titleLarge
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "Choose Your Adventure",
+                            style = MaterialTheme.typography.headlineSmall
+                        )
 
-                    Button(
-                        onClick = { puzzleViewModel.startLevel(2) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Level 2 - Medium")
-                    }
+                        if (landscape) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                LevelButton(
+                                    1,
+                                    "Easy",
+                                    Modifier.weight(1f)
+                                ) {
+                                    puzzleViewModel.startLevel(1)
+                                }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                                LevelButton(
+                                    2,
+                                    "Medium",
+                                    Modifier.weight(1f)
+                                ) {
+                                    puzzleViewModel.startLevel(2)
+                                }
 
-                    Button(
-                        onClick = { puzzleViewModel.startLevel(3) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Level 3 - Hard")
-                    }
-                }
+                                LevelButton(
+                                    3,
+                                    "Hard",
+                                    Modifier.weight(1f)
+                                ) {
+                                    puzzleViewModel.startLevel(3)
+                                }
+                            }
+                        } else {
+                            LevelButton(1, "Easy") {
+                                puzzleViewModel.startLevel(1)
+                            }
 
-                // Wait for API calculations to load.
-                uiState.isLoading -> {
+                            LevelButton(2, "Medium") {
+                                puzzleViewModel.startLevel(2)
+                            }
 
-                    Spacer(modifier = Modifier.height(60.dp))
-
-                    CircularProgressIndicator()
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text("Preparing Level $levelName...")
-                }
-
-                // Show an error without crashing.
-                uiState.errorMessage != null -> {
-
-                    Text(
-                        text = uiState.errorMessage ?: "Unknown error",
-                        color = MaterialTheme.colorScheme.error
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { puzzleViewModel.restartRound() }
-                    ) {
-                        Text("Try Again")
-                    }
-
-                    Button(
-                        onClick = { puzzleViewModel.changeLevel() }
-                    ) {
-                        Text("Choose Another Level")
+                            LevelButton(3, "Hard") {
+                                puzzleViewModel.startLevel(3)
+                            }
+                        }
                     }
                 }
+            }
 
-                // No questions were generated.
-                uiState.totalQuestions == 0 -> {
-
-                    Text("No puzzles available.")
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { puzzleViewModel.changeLevel() }
+            // LOADING
+            uiState.isLoading -> {
+                Box(
+                    modifier = modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Choose Another Level")
+                        CircularProgressIndicator()
+                        Text("Preparing Level $levelName...")
                     }
                 }
+            }
 
-                // Final results screen.
-                uiState.isComplete -> {
+            // ERROR OR EMPTY SESSION
+            uiState.errorMessage != null ||
+                    uiState.totalQuestions == 0 -> {
 
-                    Spacer(modifier = Modifier.height(32.dp))
-
-                    Text(
-                        text = "Level $levelName Complete!",
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "Score: ${uiState.score} / " +
-                                "${uiState.totalQuestions}",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(
-                        text = "Time: $formattedTime",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
-                        onClick = { puzzleViewModel.restartRound() }
+                Box(
+                    modifier = modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Play Again")
-                    }
+                        Text(
+                            uiState.errorMessage
+                                ?: "No puzzles available."
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        AdventureButton(
+                            text = "Try Again",
+                            onClick = puzzleViewModel::restartRound
+                        )
 
-                    Button(
-                        onClick = { puzzleViewModel.changeLevel() }
-                    ) {
-                        Text("Choose Another Level")
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Button(
-                        onClick = { navController.navigate("score") }
-                    ) {
-                        Text("Go to Score History")
+                        AdventureButton(
+                            text = "Choose Another Level",
+                            secondary = true,
+                            onClick = puzzleViewModel::changeLevel
+                        )
                     }
                 }
+            }
 
-                // Active gameplay.
-                else -> {
+            // RESULTS
+            uiState.isComplete -> {
+                Box(
+                    modifier = modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 500.dp)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "Well done, $username!",
+                            style = MaterialTheme.typography.titleLarge
+                        )
 
-                    Text(
-                        text = "Level ${uiState.selectedLevel} - $levelName",
-                        style = MaterialTheme.typography.titleLarge
-                    )
+                        Text(
+                            "Level $levelName Complete!",
+                            style = MaterialTheme.typography.titleMedium
+                        )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            "${uiState.score} / ${uiState.totalQuestions}",
+                            style = MaterialTheme.typography.headlineLarge
+                        )
 
-                    Text(
-                        text = "Question ${uiState.questionNumber} " +
-                                "of ${uiState.totalQuestions}",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                        Text("Time: $formattedTime")
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                        AdventureButton(
+                            text = "Play Again",
+                            compact = landscape,
+                            onClick = puzzleViewModel::restartRound
+                        )
 
-                    LinearProgressIndicator(
-                        progress = {
-                            uiState.questionNumber.toFloat() /
-                                    uiState.totalQuestions
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        AdventureButton(
+                            text = "Choose Another Level",
+                            secondary = true,
+                            compact = landscape,
+                            onClick = puzzleViewModel::changeLevel
+                        )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                        AdventureButton(
+                            text = "Score History",
+                            secondary = true,
+                            compact = landscape,
+                            onClick = {
+                                navController.navigate("score")
+                            }
+                        )
+                    }
+                }
+            }
 
-                    Text(
-                        text = "Score: ${uiState.score}",
-                        style = MaterialTheme.typography.titleMedium
-                    )
+            // ACTIVE GAMEPLAY
+            else -> {
+                if (landscape) {
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    // 20% status panel and 80% puzzle area.
+                    Row(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 6.dp
+                            ),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
 
-                    Text(
-                        text = "Time: $formattedTime",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    val puzzle = uiState.selectedPuzzle
-
-                    if (puzzle != null) {
-
-                        // Keeps input separate for each question.
-                        key(
-                            uiState.roundNumber,
-                            uiState.questionNumber
+                        Box(
+                            modifier = Modifier
+                                .weight(0.20f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.CenterStart
                         ) {
+                            GameStatus(
+                                uiState,
+                                levelName,
+                                formattedTime,
+                                compact = true
+                            )
+                        }
 
-                            when (puzzle.type) {
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .weight(0.80f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val availableHeight = maxHeight
 
-                                PuzzleType.IMAGE -> {
-                                    puzzle.imageName?.let { path ->
-                                        ImagePuzzleCard(
-                                            imagePath = path,
-                                            feedback = uiState.feedback,
-                                            answerSubmitted = uiState.answerSubmitted,
-                                            onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(answer)
-                                            }
+                            // Each question gets a fresh scroll position.
+                            key(
+                                uiState.roundNumber,
+                                uiState.questionNumber
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .verticalScroll(
+                                            rememberScrollState()
                                         )
-                                    }
-                                }
-
-                                PuzzleType.PYRAMID -> {
-                                    puzzle.pyramid?.let { pyramid ->
-                                        NumberPyramidCard(
-                                            pyramid = pyramid,
-                                            feedback = uiState.feedback,
-                                            answerSubmitted = uiState.answerSubmitted,
-                                            onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(answer)
-                                            }
-                                        )
-                                    }
-                                }
-
-                                PuzzleType.CALCULATION -> {
-                                    puzzle.calculation?.let { question ->
-                                        CalculationPuzzleCard(
-                                            question = question,
-                                            feedback = uiState.feedback,
-                                            answerSubmitted = uiState.answerSubmitted,
-                                            onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(answer)
-                                            }
-                                        )
+                                        .heightIn(
+                                            min = availableHeight
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .widthIn(max = 620.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        puzzleStateHolder.SaveableStateProvider(
+                                            key = "question_${uiState.roundNumber}_${uiState.questionNumber}"
+                                        ) {
+                                            GameQuestion(
+                                                uiState,
+                                                puzzleViewModel,
+                                                compact = true
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                } else {
 
-                    // Advance only after submitting an answer.
-                    if (uiState.answerSubmitted) {
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Button(
-                            onClick = { puzzleViewModel.nextPuzzle() }
+                    // Portrait layout.
+                    key(
+                        uiState.roundNumber,
+                        uiState.questionNumber
+                    ) {
+                        Column(
+                            modifier = modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .verticalScroll(
+                                    rememberScrollState()
+                                )
+                                .padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                if (
-                                    uiState.questionNumber ==
-                                    uiState.totalQuestions
-                                ) {
-                                    "See Results"
-                                } else {
-                                    "Next Question"
-                                }
+                            GameStatus(
+                                uiState,
+                                levelName,
+                                formattedTime,
+                                compact = false
                             )
+
+                            HorizontalDivider()
+
+                            puzzleStateHolder.SaveableStateProvider(
+                                key = "question_${uiState.roundNumber}_${uiState.questionNumber}"
+                            ) {
+                                GameQuestion(
+                                    uiState,
+                                    puzzleViewModel,
+                                    compact = false
+                                )
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+// LEVEL SELECTION BUTTON
+
+@Composable
+private fun LevelButton(
+    level: Int,
+    title: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    AdventureButton(
+        text = "Level $level - $title",
+        onClick = onClick,
+        modifier = modifier
+    )
+}
+
+// GAME INFORMATION
+
+@Composable
+private fun GameStatus(
+    state: ImagePuzzleUiState,
+    levelName: String,
+    formattedTime: String,
+    compact: Boolean
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(
+            if (compact) 8.dp else 6.dp
+        )
+    ) {
+        Text(
+            "Level ${state.selectedLevel} - $levelName",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            "Question ${state.questionNumber} of ${state.totalQuestions}",
+            style = MaterialTheme.typography.bodySmall
+        )
+
+        LinearProgressIndicator(
+            progress = {
+                if (state.totalQuestions == 0) {
+                    0f
+                } else {
+                    state.questionNumber.toFloat() /
+                            state.totalQuestions
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (compact) {
+            Text(
+                "Score: ${state.score}",
+                style = MaterialTheme.typography.bodySmall
+            )
+
+            Text(
+                "Time: $formattedTime",
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Score: ${state.score}")
+                Text("Time: $formattedTime")
+            }
+        }
+    }
+}
+
+// CURRENT QUESTION
+
+@Composable
+private fun GameQuestion(
+    state: ImagePuzzleUiState,
+    viewModel: ImagePuzzleViewModel,
+    compact: Boolean
+) {
+    val puzzle = state.selectedPuzzle ?: return
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(
+            if (compact) 8.dp else 12.dp
+        )
+    ) {
+        when (puzzle.type) {
+
+            PuzzleType.IMAGE -> {
+                puzzle.imageName?.let { path ->
+                    ImagePuzzleCard(
+                        imagePath = path,
+                        feedback = state.feedback,
+                        answerSubmitted = state.answerSubmitted,
+                        compact = compact,
+                        onAnswerSubmitted = viewModel::submitAnswer
+                    )
+                }
+            }
+
+            PuzzleType.PYRAMID -> {
+                puzzle.pyramid?.let { pyramid ->
+                    NumberPyramidCard(
+                        pyramid = pyramid,
+                        feedback = state.feedback,
+                        answerSubmitted = state.answerSubmitted,
+                        compact = compact,
+                        onAnswerSubmitted = viewModel::submitAnswer
+                    )
+                }
+            }
+
+            PuzzleType.CALCULATION -> {
+                puzzle.calculation?.let { question ->
+                    CalculationPuzzleCard(
+                        question = question,
+                        feedback = state.feedback,
+                        answerSubmitted = state.answerSubmitted,
+                        compact = compact,
+                        onAnswerSubmitted = viewModel::submitAnswer
+                    )
+                }
+            }
+        }
+
+        if (state.answerSubmitted) {
+            AdventureButton(
+                text = if (
+                    state.questionNumber == state.totalQuestions
+                ) {
+                    "See Results"
+                } else {
+                    "Next Question"
+                },
+                compact = compact,
+                onClick = viewModel::nextPuzzle
+            )
         }
     }
 }

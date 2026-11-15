@@ -1,11 +1,12 @@
 package com.example.marioneduapp.screen
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,8 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.utils.rememberAssetImage
 
 @Composable
@@ -28,54 +30,124 @@ fun ImagePuzzleCard(
     feedback: String?,
     answerSubmitted: Boolean,
     onAnswerSubmitted: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
-
-    // Stores the child's typed answer.
-    // Resets when a different puzzle image is selected.
     var answerText by rememberSaveable(imagePath) {
         mutableStateOf("")
     }
 
-    // Use the image-loading utility we already tested.
     val imageBitmap = rememberAssetImage(imagePath)
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    if (compact) {
+        // Larger image on the left; answer controls on the right.
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (imageBitmap != null) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = "Maths puzzle with a missing number",
+                    modifier = Modifier
+                        .weight(1.6f)
+                        .height(215.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Text(
+                    "Image unavailable",
+                    modifier = Modifier.weight(1.6f),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
 
-        Text(
-            text = "Find the missing number",
-            style = MaterialTheme.typography.titleMedium
-        )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Find the missing number",
+                    style = MaterialTheme.typography.titleSmall,
+                    textAlign = TextAlign.Center
+                )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (imageBitmap != null) {
-            Image(
-                bitmap = imageBitmap,
-                contentDescription = "Maths puzzle with a missing number",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(260.dp),
-                contentScale = ContentScale.Fit
-            )
-        } else {
+                ImageAnswerControls(
+                    answerText = answerText,
+                    onAnswerChange = { answerText = it },
+                    answerSubmitted = answerSubmitted,
+                    imageAvailable = imageBitmap != null,
+                    feedback = feedback,
+                    compact = true,
+                    onAnswerSubmitted = onAnswerSubmitted
+                )
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(
-                text = "Unable to load puzzle image",
-                color = MaterialTheme.colorScheme.error
+                "Find the missing number",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            if (imageBitmap != null) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = "Maths puzzle with a missing number",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(205.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Text(
+                    "Image unavailable",
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            ImageAnswerControls(
+                answerText = answerText,
+                onAnswerChange = { answerText = it },
+                answerSubmitted = answerSubmitted,
+                imageAvailable = imageBitmap != null,
+                feedback = feedback,
+                compact = false,
+                onAnswerSubmitted = onAnswerSubmitted
             )
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Numeric input for the player's answer.
+@Composable
+private fun ImageAnswerControls(
+    answerText: String,
+    onAnswerChange: (String) -> Unit,
+    answerSubmitted: Boolean,
+    imageAvailable: Boolean,
+    feedback: String?,
+    compact: Boolean,
+    onAnswerSubmitted: (Int) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         OutlinedTextField(
             value = answerText,
-            onValueChange = { newValue ->
-                if (newValue.all { it.isDigit() }) {
-                    answerText = newValue
+            onValueChange = { value ->
+                if (
+                    value.length <= 6 &&
+                    value.all { it.isDigit() }
+                ) {
+                    onAnswerChange(value)
                 }
             },
             label = { Text("Your answer") },
@@ -87,30 +159,22 @@ fun ImagePuzzleCard(
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Send a valid number to the parent GameScreen.
-        Button(
-            onClick = {
-                answerText.toIntOrNull()?.let { answer ->
-                    onAnswerSubmitted(answer)
-                }
-            },
+        AdventureButton(
+            text = "Submit Answer",
             enabled = !answerSubmitted &&
-                    imageBitmap != null &&
+                    imageAvailable &&
                     answerText.toIntOrNull() != null,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Submit Answer")
-        }
+            compact = compact,
+            onClick = {
+                answerText.toIntOrNull()?.let(onAnswerSubmitted)
+            }
+        )
 
-        // Show the feedback provided by GameScreen.
         if (feedback != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-
             Text(
-                text = feedback,
-                style = MaterialTheme.typography.bodyLarge
+                feedback,
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
