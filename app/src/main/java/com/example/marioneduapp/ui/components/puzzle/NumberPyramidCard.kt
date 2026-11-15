@@ -49,9 +49,9 @@ fun NumberPyramidCard(
         mutableStateOf("")
     }
 
-    val tileWidth = if (compact) 72.dp else 84.dp
-    val tileHeight = if (compact) 44.dp else 64.dp
-    val gap = if (compact) 4.dp else 8.dp
+    val tileWidth = if (compact) 68.dp else 76.dp
+    val tileHeight = if (compact) 42.dp else 58.dp
+    val gap = if (compact) 4.dp else 6.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),

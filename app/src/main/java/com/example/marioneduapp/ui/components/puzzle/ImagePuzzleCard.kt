@@ -1,3 +1,4 @@
+
 package com.example.marioneduapp.ui.components.puzzle
 
 import androidx.compose.foundation.Image
@@ -33,20 +34,27 @@ fun ImagePuzzleCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
+
+    // Store the child's answer during screen rotation.
     var answerText by rememberSaveable(imagePath) {
         mutableStateOf("")
     }
 
+    // Load the image from the assets folder.
     val imageBitmap = rememberAssetImage(imagePath)
 
     if (compact) {
-        // Larger image on the left; answer controls on the right.
+
+        // LANDSCAPE:
+        // Larger image on the left, answer controls on the right.
         Row(
             modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             if (imageBitmap != null) {
+
                 Image(
                     bitmap = imageBitmap,
                     contentDescription = "Maths puzzle with a missing number",
@@ -55,9 +63,11 @@ fun ImagePuzzleCard(
                         .height(215.dp),
                     contentScale = ContentScale.Fit
                 )
+
             } else {
+
                 Text(
-                    "Image unavailable",
+                    text = "Image unavailable",
                     modifier = Modifier.weight(1.6f),
                     color = MaterialTheme.colorScheme.error
                 )
@@ -65,12 +75,13 @@ fun ImagePuzzleCard(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+
                 Text(
-                    "Find the missing number",
-                    style = MaterialTheme.typography.titleSmall,
+                    text = "Find the missing number",
+                    style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center
                 )
 
@@ -85,29 +96,38 @@ fun ImagePuzzleCard(
                 )
             }
         }
+
     } else {
+
+        // PORTRAIT:
+        // A larger image with comfortable, consistent spacing.
         Column(
             modifier = modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+
             Text(
-                "Find the missing number",
-                style = MaterialTheme.typography.titleMedium
+                text = "Find the missing number",
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center
             )
 
             if (imageBitmap != null) {
+
                 Image(
                     bitmap = imageBitmap,
                     contentDescription = "Maths puzzle with a missing number",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(205.dp),
+                        .height(250.dp),
                     contentScale = ContentScale.Fit
                 )
+
             } else {
+
                 Text(
-                    "Image unavailable",
+                    text = "Unable to load puzzle image",
                     color = MaterialTheme.colorScheme.error
                 )
             }
@@ -125,6 +145,7 @@ fun ImagePuzzleCard(
     }
 }
 
+// Shared controls used in portrait and landscape.
 @Composable
 private fun ImageAnswerControls(
     answerText: String,
@@ -135,14 +156,19 @@ private fun ImageAnswerControls(
     compact: Boolean,
     onAnswerSubmitted: (Int) -> Unit
 ) {
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+
+        // Numeric input field.
         OutlinedTextField(
             value = answerText,
             onValueChange = { value ->
+
+                // Allow numeric answers containing up to six digits.
                 if (
                     value.length <= 6 &&
                     value.all { it.isDigit() }
@@ -159,22 +185,27 @@ private fun ImageAnswerControls(
             modifier = Modifier.fillMaxWidth()
         )
 
+        // Use our shared Maths Adventure button.
         AdventureButton(
             text = "Submit Answer",
+            compact = compact,
             enabled = !answerSubmitted &&
                     imageAvailable &&
                     answerText.toIntOrNull() != null,
-            compact = compact,
             onClick = {
-                answerText.toIntOrNull()?.let(onAnswerSubmitted)
+                answerText.toIntOrNull()?.let { answer ->
+                    onAnswerSubmitted(answer)
+                }
             }
         )
 
+        // Feedback after submitting an answer.
         if (feedback != null) {
+
             Text(
-                feedback,
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodySmall
+                text = feedback,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
             )
         }
     }

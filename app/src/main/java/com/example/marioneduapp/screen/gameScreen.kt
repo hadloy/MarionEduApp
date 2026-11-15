@@ -1,3 +1,4 @@
+
 package com.example.marioneduapp.screen
 
 import android.content.Context
@@ -34,20 +35,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+
 import com.example.marioneduapp.data.model.PuzzleType
 import com.example.marioneduapp.data.remote.RetrofitClient
 import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
+
 import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.isLandscape
 import com.example.marioneduapp.ui.components.puzzle.CalculationPuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.ImagePuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.NumberPyramidCard
+
 import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
+
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,13 +63,16 @@ fun GameScreen(
     username: String,
     modifier: Modifier = Modifier
 ) {
+
+    // Detect the current device orientation.
     val landscape = isLandscape()
 
-    // Preserve saveable answer state between orientations.
+    // Preserve saved answer inputs across layout changes.
     val puzzleStateHolder = rememberSaveableStateHolder()
 
-    // Create the repositories and ViewModel factory.
+    // Build the same repositories used by our working game.
     val factory = remember(currentContext) {
+
         val sessionRepository = PuzzleSessionRepository(
             imageRepository = PuzzleAssetRepository(
                 currentContext.applicationContext
@@ -80,13 +88,16 @@ fun GameScreen(
         )
     }
 
+    // Obtain the game session ViewModel.
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
         factory = factory
     )
 
+    // Observe all game information from one StateFlow.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
+    // Format elapsed time as mm:ss.
     val formattedTime = String.format(
         Locale.US,
         "%02d:%02d",
@@ -102,11 +113,15 @@ fun GameScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
+
             // Save vertical space in landscape.
             if (!landscape) {
                 TopAppBar(
-                    title = { Text("Maths Adventure") }
+                    title = {
+                        Text("Maths Adventure")
+                    }
                 )
             }
         }
@@ -114,8 +129,12 @@ fun GameScreen(
 
         when {
 
+            // ---------------------------------------------
             // LEVEL SELECTION
+            // ---------------------------------------------
+
             uiState.selectedLevel == null -> {
+
                 Box(
                     modifier = modifier
                         .fillMaxSize()
@@ -123,6 +142,7 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -130,81 +150,116 @@ fun GameScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+
                         Text(
-                            "Welcome, $username!",
-                            style = MaterialTheme.typography.titleLarge
+                            text = "Welcome, $username!",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
 
                         Text(
-                            "Choose Your Adventure",
+                            text = "Choose Your Adventure",
                             style = MaterialTheme.typography.headlineSmall
                         )
 
                         if (landscape) {
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement =
+                                    Arrangement.spacedBy(10.dp)
                             ) {
+
                                 LevelButton(
-                                    1,
-                                    "Easy",
-                                    Modifier.weight(1f)
-                                ) {
+                                    level = 1,
+                                    title = "Easy",
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        puzzleViewModel.startLevel(1)
+                                    }
+                                )
+
+                                LevelButton(
+                                    level = 2,
+                                    title = "Medium",
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        puzzleViewModel.startLevel(2)
+                                    }
+                                )
+
+                                LevelButton(
+                                    level = 3,
+                                    title = "Hard",
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        puzzleViewModel.startLevel(3)
+                                    }
+                                )
+                            }
+
+                        } else {
+
+                            LevelButton(
+                                level = 1,
+                                title = "Easy",
+                                onClick = {
                                     puzzleViewModel.startLevel(1)
                                 }
+                            )
 
-                                LevelButton(
-                                    2,
-                                    "Medium",
-                                    Modifier.weight(1f)
-                                ) {
+                            LevelButton(
+                                level = 2,
+                                title = "Medium",
+                                onClick = {
                                     puzzleViewModel.startLevel(2)
                                 }
+                            )
 
-                                LevelButton(
-                                    3,
-                                    "Hard",
-                                    Modifier.weight(1f)
-                                ) {
+                            LevelButton(
+                                level = 3,
+                                title = "Hard",
+                                onClick = {
                                     puzzleViewModel.startLevel(3)
                                 }
-                            }
-                        } else {
-                            LevelButton(1, "Easy") {
-                                puzzleViewModel.startLevel(1)
-                            }
-
-                            LevelButton(2, "Medium") {
-                                puzzleViewModel.startLevel(2)
-                            }
-
-                            LevelButton(3, "Hard") {
-                                puzzleViewModel.startLevel(3)
-                            }
+                            )
                         }
                     }
                 }
             }
 
+            // ---------------------------------------------
             // LOADING
+            // ---------------------------------------------
+
             uiState.isLoading -> {
+
                 Box(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
+
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
+
                         CircularProgressIndicator()
-                        Text("Preparing Level $levelName...")
+
+                        Text(
+                            text = "Preparing Level $levelName..."
+                        )
                     }
                 }
             }
 
+            // ---------------------------------------------
             // ERROR OR EMPTY SESSION
+            // ---------------------------------------------
+
             uiState.errorMessage != null ||
                     uiState.totalQuestions == 0 -> {
 
@@ -215,12 +270,15 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
+
                         Text(
-                            uiState.errorMessage
+                            text = uiState.errorMessage
                                 ?: "No puzzles available."
                         )
 
@@ -238,8 +296,12 @@ fun GameScreen(
                 }
             }
 
+            // ---------------------------------------------
             // RESULTS
+            // ---------------------------------------------
+
             uiState.isComplete -> {
+
                 Box(
                     modifier = modifier
                         .fillMaxSize()
@@ -247,29 +309,37 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
+
                     Column(
                         modifier = Modifier
                             .widthIn(max = 500.dp)
                             .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
+
                         Text(
-                            "Well done, $username!",
+                            text = "Well done, $username!",
                             style = MaterialTheme.typography.titleLarge
                         )
 
                         Text(
-                            "Level $levelName Complete!",
+                            text = "Level $levelName Complete!",
                             style = MaterialTheme.typography.titleMedium
                         )
 
                         Text(
-                            "${uiState.score} / ${uiState.totalQuestions}",
-                            style = MaterialTheme.typography.headlineLarge
+                            text = "${uiState.score} / " +
+                                    "${uiState.totalQuestions}",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
                         )
 
-                        Text("Time: $formattedTime")
+                        Text(
+                            text = "Time: $formattedTime"
+                        )
 
                         AdventureButton(
                             text = "Play Again",
@@ -296,11 +366,15 @@ fun GameScreen(
                 }
             }
 
+            // ---------------------------------------------
             // ACTIVE GAMEPLAY
+            // ---------------------------------------------
+
             else -> {
+
                 if (landscape) {
 
-                    // 20% status panel and 80% puzzle area.
+                    // LANDSCAPE: 20% status, 80% puzzle.
                     Row(
                         modifier = modifier
                             .fillMaxSize()
@@ -309,7 +383,8 @@ fun GameScreen(
                                 horizontal = 12.dp,
                                 vertical = 6.dp
                             ),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement =
+                            Arrangement.spacedBy(12.dp)
                     ) {
 
                         Box(
@@ -318,10 +393,11 @@ fun GameScreen(
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.CenterStart
                         ) {
+
                             GameStatus(
-                                uiState,
-                                levelName,
-                                formattedTime,
+                                state = uiState,
+                                levelName = levelName,
+                                formattedTime = formattedTime,
                                 compact = true
                             )
                         }
@@ -332,37 +408,45 @@ fun GameScreen(
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.Center
                         ) {
+
                             val availableHeight = maxHeight
 
-                            // Each question gets a fresh scroll position.
                             key(
                                 uiState.roundNumber,
                                 uiState.questionNumber
                             ) {
+
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(
+                                            max = availableHeight
+                                        )
                                         .verticalScroll(
                                             rememberScrollState()
-                                        )
-                                        .heightIn(
-                                            min = availableHeight
                                         ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    horizontalAlignment =
+                                        Alignment.CenterHorizontally,
+                                    verticalArrangement =
+                                        Arrangement.Center
                                 ) {
+
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .widthIn(max = 620.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
+
                                         puzzleStateHolder.SaveableStateProvider(
-                                            key = "question_${uiState.roundNumber}_${uiState.questionNumber}"
+                                            key = "question_" +
+                                                    "${uiState.roundNumber}_" +
+                                                    "${uiState.questionNumber}"
                                         ) {
+
                                             GameQuestion(
-                                                uiState,
-                                                puzzleViewModel,
+                                                state = uiState,
+                                                viewModel = puzzleViewModel,
                                                 compact = true
                                             )
                                         }
@@ -371,41 +455,77 @@ fun GameScreen(
                             }
                         }
                     }
+
                 } else {
 
-                    // Portrait layout.
-                    key(
-                        uiState.roundNumber,
-                        uiState.questionNumber
+                    // PORTRAIT: compact header and centred puzzle.
+                    Column(
+                        modifier = modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .padding(
+                                horizontal = 16.dp,
+                                vertical = 10.dp
+                            ),
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp),
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
                     ) {
-                        Column(
-                            modifier = modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                                .verticalScroll(
-                                    rememberScrollState()
-                                )
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+
+                        GameStatus(
+                            state = uiState,
+                            levelName = levelName,
+                            formattedTime = formattedTime,
+                            compact = false
+                        )
+
+                        HorizontalDivider()
+
+                        // The puzzle receives the remaining height.
+                        // It is centred, with scrolling if necessary.
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
                         ) {
-                            GameStatus(
-                                uiState,
-                                levelName,
-                                formattedTime,
-                                compact = false
-                            )
 
-                            HorizontalDivider()
+                            val availableHeight = maxHeight
 
-                            puzzleStateHolder.SaveableStateProvider(
-                                key = "question_${uiState.roundNumber}_${uiState.questionNumber}"
+                            key(
+                                uiState.roundNumber,
+                                uiState.questionNumber
                             ) {
-                                GameQuestion(
-                                    uiState,
-                                    puzzleViewModel,
-                                    compact = false
-                                )
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(
+                                            max = availableHeight
+                                        )
+                                        .verticalScroll(
+                                            rememberScrollState()
+                                        ),
+                                    horizontalAlignment =
+                                        Alignment.CenterHorizontally,
+                                    verticalArrangement =
+                                        Arrangement.Center
+                                ) {
+
+                                    puzzleStateHolder.SaveableStateProvider(
+                                        key = "question_" +
+                                                "${uiState.roundNumber}_" +
+                                                "${uiState.questionNumber}"
+                                    ) {
+
+                                        GameQuestion(
+                                            state = uiState,
+                                            viewModel = puzzleViewModel,
+                                            compact = false
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -415,7 +535,9 @@ fun GameScreen(
     }
 }
 
+// -------------------------------------------------
 // LEVEL SELECTION BUTTON
+// -------------------------------------------------
 
 @Composable
 private fun LevelButton(
@@ -424,14 +546,17 @@ private fun LevelButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+
     AdventureButton(
         text = "Level $level - $title",
-        onClick = onClick,
-        modifier = modifier
+        modifier = modifier,
+        onClick = onClick
     )
 }
 
-// GAME INFORMATION
+// -------------------------------------------------
+// GAME STATUS
+// -------------------------------------------------
 
 @Composable
 private fun GameStatus(
@@ -440,20 +565,23 @@ private fun GameStatus(
     formattedTime: String,
     compact: Boolean
 ) {
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(
             if (compact) 8.dp else 6.dp
         )
     ) {
+
         Text(
-            "Level ${state.selectedLevel} - $levelName",
+            text = "Level ${state.selectedLevel} - $levelName",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
 
         Text(
-            "Question ${state.questionNumber} of ${state.totalQuestions}",
+            text = "Question ${state.questionNumber} " +
+                    "of ${state.totalQuestions}",
             style = MaterialTheme.typography.bodySmall
         )
 
@@ -470,28 +598,36 @@ private fun GameStatus(
         )
 
         if (compact) {
+
             Text(
-                "Score: ${state.score}",
+                text = "Score: ${state.score}",
                 style = MaterialTheme.typography.bodySmall
             )
 
             Text(
-                "Time: $formattedTime",
+                text = "Time: $formattedTime",
                 style = MaterialTheme.typography.bodySmall
             )
+
         } else {
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement =
+                    Arrangement.SpaceBetween
             ) {
+
                 Text("Score: ${state.score}")
+
                 Text("Time: $formattedTime")
             }
         }
     }
 }
 
-// CURRENT QUESTION
+// -------------------------------------------------
+// CURRENT PUZZLE
+// -------------------------------------------------
 
 @Composable
 private fun GameQuestion(
@@ -499,6 +635,7 @@ private fun GameQuestion(
     viewModel: ImagePuzzleViewModel,
     compact: Boolean
 ) {
+
     val puzzle = state.selectedPuzzle ?: return
 
     Column(
@@ -508,49 +645,61 @@ private fun GameQuestion(
             if (compact) 8.dp else 12.dp
         )
     ) {
+
         when (puzzle.type) {
 
             PuzzleType.IMAGE -> {
+
                 puzzle.imageName?.let { path ->
+
                     ImagePuzzleCard(
                         imagePath = path,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
-                        onAnswerSubmitted = viewModel::submitAnswer
+                        onAnswerSubmitted =
+                            viewModel::submitAnswer
                     )
                 }
             }
 
             PuzzleType.PYRAMID -> {
+
                 puzzle.pyramid?.let { pyramid ->
+
                     NumberPyramidCard(
                         pyramid = pyramid,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
-                        onAnswerSubmitted = viewModel::submitAnswer
+                        onAnswerSubmitted =
+                            viewModel::submitAnswer
                     )
                 }
             }
 
             PuzzleType.CALCULATION -> {
+
                 puzzle.calculation?.let { question ->
+
                     CalculationPuzzleCard(
                         question = question,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
-                        onAnswerSubmitted = viewModel::submitAnswer
+                        onAnswerSubmitted =
+                            viewModel::submitAnswer
                     )
                 }
             }
         }
 
         if (state.answerSubmitted) {
+
             AdventureButton(
                 text = if (
-                    state.questionNumber == state.totalQuestions
+                    state.questionNumber ==
+                    state.totalQuestions
                 ) {
                     "See Results"
                 } else {

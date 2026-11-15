@@ -59,14 +59,14 @@ fun CalculationPuzzleCard(
         else -> "?"
     }
 
-    val tileWidth = if (compact) 60.dp else 72.dp
-    val tileHeight = if (compact) 48.dp else 72.dp
+    val tileWidth = if (compact) 58.dp else 66.dp
+    val tileHeight = if (compact) 46.dp else 66.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
-            if (compact) 10.dp else 20.dp
+            if (compact) 8.dp else 14.dp
         )
     ) {
         if (compact) {
