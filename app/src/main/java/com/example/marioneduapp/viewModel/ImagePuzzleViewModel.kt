@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.marioneduapp.data.model.Puzzle
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 data class ImagePuzzleUiState(
+    val selectedLevel: Int? = null,
     val selectedPuzzle: Puzzle? = null,
     val questionNumber: Int = 0,
     val totalQuestions: Int = 0,
@@ -21,9 +23,7 @@ data class ImagePuzzleUiState(
     val isComplete: Boolean = false,
     val elapsedSeconds: Long = 0,
     val roundNumber: Int = 0,
-
-    // New: loading information for API requests.
-    val isLoading: Boolean = true,
+    val isLoading: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -33,6 +33,7 @@ class ImagePuzzleViewModel(
 
     private var puzzles: List<Puzzle> = emptyList()
 
+    // Initially, no difficulty level is selected.
     private val _uiState = MutableStateFlow(
         ImagePuzzleUiState()
     )
@@ -43,12 +44,10 @@ class ImagePuzzleViewModel(
     private var timerJob: Job? = null
     private var loadingJob: Job? = null
 
-    init {
-        startNewRound()
-    }
+    // Called when the player selects Easy, Medium or Hard.
+    fun startLevel(level: Int) {
 
-    // Load all ten questions asynchronously.
-    private fun startNewRound() {
+        if (level !in 1..3) return
 
         timerJob?.cancel()
         loadingJob?.cancel()
@@ -58,50 +57,46 @@ class ImagePuzzleViewModel(
         puzzles = emptyList()
 
         _uiState.value = ImagePuzzleUiState(
-            isLoading = true,
-            roundNumber = nextRound
+            selectedLevel = level,
+            roundNumber = nextRound,
+            isLoading = true
         )
 
         loadingJob = viewModelScope.launch {
 
             try {
-
-                val newPuzzles = repository.createSession(
-                    level = 1
-                )
+                // Load puzzles matching the selected level.
+                val newPuzzles = repository.createSession(level)
 
                 puzzles = newPuzzles
 
                 _uiState.value = ImagePuzzleUiState(
+                    selectedLevel = level,
                     selectedPuzzle = puzzles.firstOrNull(),
-                    questionNumber = if (
-                        puzzles.isEmpty()
-                    ) 0 else 1,
+                    questionNumber = if (puzzles.isEmpty()) 0 else 1,
                     totalQuestions = puzzles.size,
-                    isLoading = false,
                     isComplete = puzzles.isEmpty(),
+                    isLoading = false,
                     roundNumber = nextRound
                 )
 
-                // Begin timing only after loading finishes.
                 startTimer()
 
-            } catch (
-                exception: kotlinx.coroutines.CancellationException
-            ) {
+            } catch (exception: CancellationException) {
                 throw exception
 
             } catch (exception: Exception) {
-
                 _uiState.value = ImagePuzzleUiState(
+                    selectedLevel = level,
                     isLoading = false,
-                    errorMessage = "Unable to start the game.",
-                    roundNumber = nextRound
+                    roundNumber = nextRound,
+                    errorMessage = "Unable to start the game."
                 )
             }
         }
     }
 
+    // Start timing after all questions are ready.
     private fun startTimer() {
 
         timerJob?.cancel()
@@ -111,9 +106,7 @@ class ImagePuzzleViewModel(
         startTime = SystemClock.elapsedRealtime()
 
         timerJob = viewModelScope.launch {
-
             while (true) {
-
                 val seconds = (
                         SystemClock.elapsedRealtime() - startTime
                         ) / 1000
@@ -127,7 +120,7 @@ class ImagePuzzleViewModel(
         }
     }
 
-    // Each question is scored only once.
+    // Check the first answer and award at most one point.
     fun submitAnswer(answer: Int) {
 
         val state = _uiState.value
@@ -146,13 +139,13 @@ class ImagePuzzleViewModel(
             feedback = if (isCorrect) {
                 "Correct! +1 point"
             } else {
-                "Not quite. The answer was " +
-                        "${puzzle.correctAnswer}."
+                "Not quite. The answer was ${puzzle.correctAnswer}."
             },
             answerSubmitted = true
         )
     }
 
+    // Move forward or finish the selected level.
     fun nextPuzzle() {
 
         val state = _uiState.value
@@ -190,8 +183,23 @@ class ImagePuzzleViewModel(
         }
     }
 
-    // Reset and load a brand-new session.
+    // Replay the current difficulty from Question 1.
     fun restartRound() {
-        startNewRound()
+        _uiState.value.selectedLevel?.let { level ->
+            startLevel(level)
+        }
+    }
+
+    // Return to difficulty selection.
+    fun changeLevel() {
+
+        loadingJob?.cancel()
+        timerJob?.cancel()
+
+        puzzles = emptyList()
+
+        _uiState.value = ImagePuzzleUiState(
+            roundNumber = _uiState.value.roundNumber + 1
+        )
     }
 }

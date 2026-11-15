@@ -46,7 +46,7 @@ fun GameScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Build repositories and factory once.
+    // Build our Repository dependencies.
     val factory = remember(currentContext) {
 
         val imageRepository = PuzzleAssetRepository(
@@ -63,9 +63,7 @@ fun GameScreen(
             mathsRepository = mathsRepository
         )
 
-        ImagePuzzleViewModelFactory(
-            repository = sessionRepository
-        )
+        ImagePuzzleViewModelFactory(sessionRepository)
     }
 
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
@@ -81,6 +79,14 @@ fun GameScreen(
         uiState.elapsedSeconds / 60,
         uiState.elapsedSeconds % 60
     )
+
+    // Convert the selected number into a readable level name.
+    val levelName = when (uiState.selectedLevel) {
+        1 -> "Easy"
+        2 -> "Medium"
+        3 -> "Hard"
+        else -> ""
+    }
 
     Scaffold(
         topBar = {
@@ -101,7 +107,47 @@ fun GameScreen(
 
             when {
 
-                // Waiting for the API and session generation.
+                // No level selected: show the difficulty menu.
+                uiState.selectedLevel == null -> {
+
+                    Text(
+                        text = "Choose Your Adventure",
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text("Select your difficulty to begin.")
+
+                    Spacer(modifier = Modifier.height(32.dp))
+
+                    Button(
+                        onClick = { puzzleViewModel.startLevel(1) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Level 1 - Easy")
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { puzzleViewModel.startLevel(2) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Level 2 - Medium")
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { puzzleViewModel.startLevel(3) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Level 3 - Hard")
+                    }
+                }
+
+                // Wait for API calculations to load.
                 uiState.isLoading -> {
 
                     Spacer(modifier = Modifier.height(60.dp))
@@ -110,41 +156,53 @@ fun GameScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Text("Preparing your maths adventure...")
+                    Text("Preparing Level $levelName...")
                 }
 
-                // Unexpected error when creating the session.
+                // Show an error without crashing.
                 uiState.errorMessage != null -> {
 
                     Text(
-                        text = uiState.errorMessage
-                            ?: "Unknown error",
+                        text = uiState.errorMessage ?: "Unknown error",
                         color = MaterialTheme.colorScheme.error
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Button(
-                        onClick = {
-                            puzzleViewModel.restartRound()
-                        }
+                        onClick = { puzzleViewModel.restartRound() }
                     ) {
                         Text("Try Again")
                     }
+
+                    Button(
+                        onClick = { puzzleViewModel.changeLevel() }
+                    ) {
+                        Text("Choose Another Level")
+                    }
                 }
 
+                // No questions were generated.
                 uiState.totalQuestions == 0 -> {
 
                     Text("No puzzles available.")
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Button(
+                        onClick = { puzzleViewModel.changeLevel() }
+                    ) {
+                        Text("Choose Another Level")
+                    }
                 }
 
-                // Display the final result after Question 10.
+                // Final results screen.
                 uiState.isComplete -> {
 
                     Spacer(modifier = Modifier.height(32.dp))
 
                     Text(
-                        text = "Round Complete!",
+                        text = "Level $levelName Complete!",
                         style = MaterialTheme.typography.headlineMedium
                     )
 
@@ -166,9 +224,7 @@ fun GameScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     Button(
-                        onClick = {
-                            puzzleViewModel.restartRound()
-                        }
+                        onClick = { puzzleViewModel.restartRound() }
                     ) {
                         Text("Play Again")
                     }
@@ -176,16 +232,29 @@ fun GameScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Button(
-                        onClick = {
-                            navController.navigate("score")
-                        }
+                        onClick = { puzzleViewModel.changeLevel() }
+                    ) {
+                        Text("Choose Another Level")
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { navController.navigate("score") }
                     ) {
                         Text("Go to Score History")
                     }
                 }
 
-                // Normal gameplay.
+                // Active gameplay.
                 else -> {
+
+                    Text(
+                        text = "Level ${uiState.selectedLevel} - $levelName",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = "Question ${uiState.questionNumber} " +
@@ -223,7 +292,7 @@ fun GameScreen(
 
                     if (puzzle != null) {
 
-                        // Reset card-local input for each question.
+                        // Keeps input separate for each question.
                         key(
                             uiState.roundNumber,
                             uiState.questionNumber
@@ -232,51 +301,39 @@ fun GameScreen(
                             when (puzzle.type) {
 
                                 PuzzleType.IMAGE -> {
-
                                     puzzle.imageName?.let { path ->
-
                                         ImagePuzzleCard(
                                             imagePath = path,
                                             feedback = uiState.feedback,
                                             answerSubmitted = uiState.answerSubmitted,
                                             onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(
-                                                    answer
-                                                )
+                                                puzzleViewModel.submitAnswer(answer)
                                             }
                                         )
                                     }
                                 }
 
                                 PuzzleType.PYRAMID -> {
-
                                     puzzle.pyramid?.let { pyramid ->
-
                                         NumberPyramidCard(
                                             pyramid = pyramid,
                                             feedback = uiState.feedback,
                                             answerSubmitted = uiState.answerSubmitted,
                                             onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(
-                                                    answer
-                                                )
+                                                puzzleViewModel.submitAnswer(answer)
                                             }
                                         )
                                     }
                                 }
 
                                 PuzzleType.CALCULATION -> {
-
                                     puzzle.calculation?.let { question ->
-
                                         CalculationPuzzleCard(
                                             question = question,
                                             feedback = uiState.feedback,
                                             answerSubmitted = uiState.answerSubmitted,
                                             onAnswerSubmitted = { answer ->
-                                                puzzleViewModel.submitAnswer(
-                                                    answer
-                                                )
+                                                puzzleViewModel.submitAnswer(answer)
                                             }
                                         )
                                     }
@@ -285,15 +342,13 @@ fun GameScreen(
                         }
                     }
 
-                    // Only allow progression after submission.
+                    // Advance only after submitting an answer.
                     if (uiState.answerSubmitted) {
 
                         Spacer(modifier = Modifier.height(20.dp))
 
                         Button(
-                            onClick = {
-                                puzzleViewModel.nextPuzzle()
-                            }
+                            onClick = { puzzleViewModel.nextPuzzle() }
                         ) {
                             Text(
                                 if (
