@@ -29,11 +29,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.NumberPyramid
 import com.example.marioneduapp.ui.components.AdventureButton
+import com.example.marioneduapp.ui.theme.AdventurePurple as Purple
+import com.example.marioneduapp.ui.theme.AdventureLavender as Lavender
+import com.example.marioneduapp.ui.theme.AdventureMint as Mint
+import com.example.marioneduapp.ui.theme.AdventureDarkPurple as DarkPurple
+import com.example.marioneduapp.ui.theme.AdventureGreen
 
-private val Purple = Color(0xFF6255D8)
-private val Lavender = Color(0xFFDAD1FA)
-private val Mint = Color(0xFFCDEDE3)
-private val DarkPurple = Color(0xFF382A78)
 
 @Composable
 fun NumberPyramidCard(
@@ -157,7 +158,7 @@ fun NumberPyramidCard(
                 PyramidTile(
                     number,
                     Mint,
-                    Color(0xFF23544B),
+                    AdventureGreen,
                     tileWidth,
                     tileHeight
                 )

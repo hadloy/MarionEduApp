@@ -7,19 +7,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.marioneduapp.ui.theme.AdventureDisabledText
+import com.example.marioneduapp.ui.theme.AdventureLightLavender
 
-private val Purple = Color(0xFF6255D8)
-private val Lavender = Color(0xFFEAE5FC)
-private val MutedPurple = Color(0xFF9A93C3)
-
-// One consistent style for gameplay, landing and results buttons.
+// Reusable button for the entire Maths Adventure app.
 @Composable
 fun AdventureButton(
     text: String,
@@ -29,44 +27,59 @@ fun AdventureButton(
     compact: Boolean = false,
     secondary: Boolean = false
 ) {
+    val colors = MaterialTheme.colorScheme
+
     val buttonModifier = modifier
         .widthIn(max = 500.dp)
         .fillMaxWidth()
         .height(if (compact) 44.dp else 48.dp)
 
-    val shape = RoundedCornerShape(14.dp)
+    val buttonShape = RoundedCornerShape(14.dp)
 
     if (secondary) {
+
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
             modifier = buttonModifier,
-            shape = shape,
+            shape = buttonShape,
             border = BorderStroke(
-                1.5.dp,
-                if (enabled) Purple else MutedPurple
+                width = 1.5.dp,
+                color = if (enabled) {
+                    colors.primary
+                } else {
+                    AdventureDisabledText
+                }
             ),
             colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = Purple,
-                disabledContentColor = MutedPurple
+                contentColor = colors.primary,
+                disabledContentColor = AdventureDisabledText
             )
         ) {
-            Text(text, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = text,
+                fontWeight = FontWeight.SemiBold
+            )
         }
+
     } else {
+
         Button(
             onClick = onClick,
             enabled = enabled,
             modifier = buttonModifier,
-            shape = shape,
+            shape = buttonShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Purple,
-                contentColor = Color.White,
-                disabledContainerColor = Lavender,
-                disabledContentColor = MutedPurple
+                containerColor = colors.primary,
+                contentColor = colors.onPrimary,
+                disabledContainerColor = AdventureLightLavender,
+                disabledContentColor = AdventureDisabledText
             )
         ) {
-            Text(text, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = text,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }

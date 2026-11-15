@@ -29,11 +29,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.MathsQuestion
 import com.example.marioneduapp.ui.components.AdventureButton
+import com.example.marioneduapp.ui.theme.AdventurePurple as PyramidPurple
+import com.example.marioneduapp.ui.theme.AdventureLavender as PyramidLavender
+import com.example.marioneduapp.ui.theme.AdventureMint as PyramidMint
+import com.example.marioneduapp.ui.theme.AdventureDarkPurple as PyramidDarkPurple
 
-private val PyramidPurple = Color(0xFF6255D8)
-private val PyramidLavender = Color(0xFFDAD1FA)
-private val PyramidMint = Color(0xFFCDEDE3)
-private val PyramidDarkPurple = Color(0xFF382A78)
 
 @Composable
 fun CalculationPuzzleCard(
