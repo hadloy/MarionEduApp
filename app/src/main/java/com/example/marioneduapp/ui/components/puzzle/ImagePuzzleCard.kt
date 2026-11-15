@@ -1,4 +1,4 @@
-package com.example.marioneduapp.screen
+package com.example.marioneduapp.ui.components.puzzle
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement

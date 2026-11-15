@@ -42,6 +42,9 @@ import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
 import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.isLandscape
+import com.example.marioneduapp.ui.components.puzzle.CalculationPuzzleCard
+import com.example.marioneduapp.ui.components.puzzle.ImagePuzzleCard
+import com.example.marioneduapp.ui.components.puzzle.NumberPyramidCard
 import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory

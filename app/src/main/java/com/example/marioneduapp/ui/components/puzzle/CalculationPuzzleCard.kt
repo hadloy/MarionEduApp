@@ -1,4 +1,4 @@
-package com.example.marioneduapp.screen
+package com.example.marioneduapp.ui.components.puzzle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,10 +30,10 @@ import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.MathsQuestion
 import com.example.marioneduapp.ui.components.AdventureButton
 
-private val Purple = Color(0xFF6255D8)
-private val Lavender = Color(0xFFDAD1FA)
-private val Mint = Color(0xFFCDEDE3)
-private val DarkPurple = Color(0xFF382A78)
+private val PyramidPurple = Color(0xFF6255D8)
+private val PyramidLavender = Color(0xFFDAD1FA)
+private val PyramidMint = Color(0xFFCDEDE3)
+private val PyramidDarkPurple = Color(0xFF382A78)
 
 @Composable
 fun CalculationPuzzleCard(
@@ -93,7 +93,7 @@ fun CalculationPuzzleCard(
         ) {
             NumberTile(
                 question.firstNumber,
-                Purple,
+                PyramidPurple,
                 Color.White,
                 tileWidth,
                 tileHeight,
@@ -108,8 +108,8 @@ fun CalculationPuzzleCard(
 
             NumberTile(
                 question.secondNumber,
-                Lavender,
-                DarkPurple,
+                PyramidLavender,
+                PyramidDarkPurple,
                 tileWidth,
                 tileHeight,
                 compact
@@ -137,7 +137,7 @@ fun CalculationPuzzleCard(
                     keyboardType = KeyboardType.Number
                 ),
                 textStyle = TextStyle(
-                    color = DarkPurple,
+                    color = PyramidDarkPurple,
                     fontSize = MaterialTheme.typography
                         .titleLarge.fontSize,
                     fontWeight = FontWeight.Bold,
@@ -149,12 +149,12 @@ fun CalculationPuzzleCard(
                         height = tileHeight
                     )
                     .background(
-                        Mint,
+                        PyramidMint,
                         RoundedCornerShape(12.dp)
                     )
                     .border(
                         2.dp,
-                        Purple,
+                        PyramidPurple,
                         RoundedCornerShape(12.dp)
                     ),
                 decorationBox = { innerTextField ->
@@ -164,7 +164,7 @@ fun CalculationPuzzleCard(
                                 "?",
                                 style = MaterialTheme.typography
                                     .titleLarge,
-                                color = DarkPurple
+                                color = PyramidDarkPurple
                             )
                         }
                         innerTextField()
