@@ -18,6 +18,7 @@ data class ImagePuzzleUiState(
     val questionNumber: Int = 0,
     val totalQuestions: Int = 0,
     val score: Int = 0,
+    val answerText: String = "",
     val feedback: String? = null,
     val answerSubmitted: Boolean = false,
     val isComplete: Boolean = false,
@@ -33,7 +34,6 @@ class ImagePuzzleViewModel(
 
     private var puzzles: List<Puzzle> = emptyList()
 
-    // Initially, no difficulty level is selected.
     private val _uiState = MutableStateFlow(
         ImagePuzzleUiState()
     )
@@ -44,16 +44,14 @@ class ImagePuzzleViewModel(
     private var timerJob: Job? = null
     private var loadingJob: Job? = null
 
-    // Called when the player selects Easy, Medium or Hard.
+    // Select difficulty and prepare a new session.
     fun startLevel(level: Int) {
-
         if (level !in 1..3) return
 
         timerJob?.cancel()
         loadingJob?.cancel()
 
         val nextRound = _uiState.value.roundNumber + 1
-
         puzzles = emptyList()
 
         _uiState.value = ImagePuzzleUiState(
@@ -63,9 +61,7 @@ class ImagePuzzleViewModel(
         )
 
         loadingJob = viewModelScope.launch {
-
             try {
-                // Load puzzles matching the selected level.
                 val newPuzzles = repository.createSession(level)
 
                 puzzles = newPuzzles
@@ -76,7 +72,6 @@ class ImagePuzzleViewModel(
                     questionNumber = if (puzzles.isEmpty()) 0 else 1,
                     totalQuestions = puzzles.size,
                     isComplete = puzzles.isEmpty(),
-                    isLoading = false,
                     roundNumber = nextRound
                 )
 
@@ -88,7 +83,6 @@ class ImagePuzzleViewModel(
             } catch (exception: Exception) {
                 _uiState.value = ImagePuzzleUiState(
                     selectedLevel = level,
-                    isLoading = false,
                     roundNumber = nextRound,
                     errorMessage = "Unable to start the game."
                 )
@@ -96,9 +90,115 @@ class ImagePuzzleViewModel(
         }
     }
 
-    // Start timing after all questions are ready.
-    private fun startTimer() {
+    // This is the single source of truth for typed answers.
+    fun updateAnswer(value: String) {
+        val state = _uiState.value
 
+        if (
+            state.isLoading ||
+            state.isComplete ||
+            state.answerSubmitted ||
+            state.selectedPuzzle == null
+        ) return
+
+        // Accept up to 8 digits, optionally preceded by minus.
+        if (
+            value.length <= 9 &&
+            value.matches(Regex("""-?\d*"""))
+        ) {
+            _uiState.value = state.copy(
+                answerText = value
+            )
+        }
+    }
+
+    // Submit the answer currently stored in the ViewModel.
+    fun submitCurrentAnswer() {
+        val answer = _uiState.value.answerText.toIntOrNull()
+            ?: return
+
+        submitAnswer(answer)
+    }
+
+    // Check the answer and award at most one point.
+    fun submitAnswer(answer: Int) {
+        val state = _uiState.value
+        val puzzle = state.selectedPuzzle ?: return
+
+        if (
+            state.isLoading ||
+            state.answerSubmitted ||
+            state.isComplete
+        ) return
+
+        val correct = answer == puzzle.correctAnswer
+
+        _uiState.value = state.copy(
+            score = state.score + if (correct) 1 else 0,
+            feedback = if (correct) {
+                "Correct! +1 point"
+            } else {
+                "Not quite. The answer was ${puzzle.correctAnswer}."
+            },
+            answerSubmitted = true
+        )
+    }
+
+    // Advance to the next question.
+    fun nextPuzzle() {
+        val state = _uiState.value
+
+        if (
+            !state.answerSubmitted ||
+            state.isComplete ||
+            state.isLoading
+        ) return
+
+        val nextIndex = state.questionNumber
+
+        if (nextIndex >= puzzles.size) {
+            val finalSeconds = (
+                    SystemClock.elapsedRealtime() - startTime
+                    ) / 1000
+
+            timerJob?.cancel()
+
+            _uiState.value = state.copy(
+                selectedPuzzle = null,
+                isComplete = true,
+                elapsedSeconds = finalSeconds,
+                answerText = ""
+            )
+
+        } else {
+            _uiState.value = state.copy(
+                selectedPuzzle = puzzles[nextIndex],
+                questionNumber = nextIndex + 1,
+                answerText = "",
+                feedback = null,
+                answerSubmitted = false
+            )
+        }
+    }
+
+    fun restartRound() {
+        _uiState.value.selectedLevel?.let { level ->
+            startLevel(level)
+        }
+    }
+
+    fun changeLevel() {
+        loadingJob?.cancel()
+        timerJob?.cancel()
+
+        puzzles = emptyList()
+
+        _uiState.value = ImagePuzzleUiState(
+            roundNumber = _uiState.value.roundNumber + 1
+        )
+    }
+
+    private fun startTimer() {
         timerJob?.cancel()
 
         if (_uiState.value.isComplete) return
@@ -118,88 +218,5 @@ class ImagePuzzleViewModel(
                 delay(250)
             }
         }
-    }
-
-    // Check the first answer and award at most one point.
-    fun submitAnswer(answer: Int) {
-
-        val state = _uiState.value
-        val puzzle = state.selectedPuzzle ?: return
-
-        if (
-            state.isLoading ||
-            state.answerSubmitted ||
-            state.isComplete
-        ) return
-
-        val isCorrect = answer == puzzle.correctAnswer
-
-        _uiState.value = state.copy(
-            score = state.score + if (isCorrect) 1 else 0,
-            feedback = if (isCorrect) {
-                "Correct! +1 point"
-            } else {
-                "Not quite. The answer was ${puzzle.correctAnswer}."
-            },
-            answerSubmitted = true
-        )
-    }
-
-    // Move forward or finish the selected level.
-    fun nextPuzzle() {
-
-        val state = _uiState.value
-
-        if (
-            !state.answerSubmitted ||
-            state.isComplete ||
-            state.isLoading
-        ) return
-
-        val nextIndex = state.questionNumber
-
-        if (nextIndex >= puzzles.size) {
-
-            val finalSeconds = (
-                    SystemClock.elapsedRealtime() - startTime
-                    ) / 1000
-
-            timerJob?.cancel()
-
-            _uiState.value = state.copy(
-                selectedPuzzle = null,
-                isComplete = true,
-                elapsedSeconds = finalSeconds
-            )
-
-        } else {
-
-            _uiState.value = state.copy(
-                selectedPuzzle = puzzles[nextIndex],
-                questionNumber = nextIndex + 1,
-                feedback = null,
-                answerSubmitted = false
-            )
-        }
-    }
-
-    // Replay the current difficulty from Question 1.
-    fun restartRound() {
-        _uiState.value.selectedLevel?.let { level ->
-            startLevel(level)
-        }
-    }
-
-    // Return to difficulty selection.
-    fun changeLevel() {
-
-        loadingJob?.cancel()
-        timerJob?.cancel()
-
-        puzzles = emptyList()
-
-        _uiState.value = ImagePuzzleUiState(
-            roundNumber = _uiState.value.roundNumber + 1
-        )
     }
 }

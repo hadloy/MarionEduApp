@@ -14,10 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,28 +25,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.MathsQuestion
 import com.example.marioneduapp.ui.components.AdventureButton
-import com.example.marioneduapp.ui.theme.AdventurePurple as PyramidPurple
-import com.example.marioneduapp.ui.theme.AdventureLavender as PyramidLavender
-import com.example.marioneduapp.ui.theme.AdventureMint as PyramidMint
-import com.example.marioneduapp.ui.theme.AdventureDarkPurple as PyramidDarkPurple
-
+import com.example.marioneduapp.ui.theme.AdventureDarkPurple
+import com.example.marioneduapp.ui.theme.AdventureLavender
+import com.example.marioneduapp.ui.theme.AdventureMint
+import com.example.marioneduapp.ui.theme.AdventurePurple
 
 @Composable
 fun CalculationPuzzleCard(
     question: MathsQuestion,
+    answerText: String,
+    onAnswerChange: (String) -> Unit,
     feedback: String?,
     answerSubmitted: Boolean,
-    onAnswerSubmitted: (Int) -> Unit,
+    onAnswerSubmitted: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    var answerText by rememberSaveable(
-        question.id,
-        question.operation
-    ) {
-        mutableStateOf("")
-    }
-
     val symbol = when (question.operation) {
         "addition" -> "+"
         "subtraction" -> "−"
@@ -59,30 +49,30 @@ fun CalculationPuzzleCard(
         else -> "?"
     }
 
-    val tileWidth = if (compact) 58.dp else 66.dp
-    val tileHeight = if (compact) 46.dp else 66.dp
+    val tileWidth = if (compact) 60.dp else 72.dp
+    val tileHeight = if (compact) 48.dp else 72.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
-            if (compact) 8.dp else 14.dp
+            if (compact) 10.dp else 20.dp
         )
     ) {
         if (compact) {
             Text(
-                "Solve the calculation",
+                text = "Solve the calculation",
                 style = MaterialTheme.typography.titleSmall
             )
         } else {
             Text(
-                "Maths Challenge",
+                text = "Maths Challenge",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
             Text(
-                "Solve the calculation",
+                text = "Solve the calculation",
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -91,80 +81,76 @@ fun CalculationPuzzleCard(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NumberTile(
-                question.firstNumber,
-                PyramidPurple,
-                Color.White,
-                tileWidth,
-                tileHeight,
-                compact
+            CalculationNumberTile(
+                number = question.firstNumber,
+                background = AdventurePurple,
+                foreground = Color.White,
+                width = tileWidth,
+                height = tileHeight,
+                compact = compact
             )
 
             Text(
-                symbol,
+                text = symbol,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
-            NumberTile(
-                question.secondNumber,
-                PyramidLavender,
-                PyramidDarkPurple,
-                tileWidth,
-                tileHeight,
-                compact
+            CalculationNumberTile(
+                number = question.secondNumber,
+                background = AdventureLavender,
+                foreground = AdventureDarkPurple,
+                width = tileWidth,
+                height = tileHeight,
+                compact = compact
             )
 
             Text(
-                "=",
+                text = "=",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
 
             BasicTextField(
                 value = answerText,
-                onValueChange = { value ->
-                    if (
-                        value.length <= 8 &&
-                        value.matches(Regex("""-?\d*"""))
-                    ) {
-                        answerText = value
-                    }
-                },
+                onValueChange = onAnswerChange,
                 enabled = !answerSubmitted,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number
                 ),
                 textStyle = TextStyle(
-                    color = PyramidDarkPurple,
+                    color = AdventureDarkPurple,
                     fontSize = MaterialTheme.typography
                         .titleLarge.fontSize,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 ),
                 modifier = Modifier
-                    .size(
-                        width = tileWidth,
-                        height = tileHeight
-                    )
+                    .size(tileWidth, tileHeight)
                     .background(
-                        PyramidMint,
+                        AdventureMint,
                         RoundedCornerShape(12.dp)
                     )
                     .border(
                         2.dp,
-                        PyramidPurple,
+                        AdventurePurple,
                         RoundedCornerShape(12.dp)
                     ),
                 decorationBox = { innerTextField ->
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.size(
+                            tileWidth,
+                            tileHeight
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (answerText.isEmpty()) {
                             Text(
-                                "?",
+                                text = "?",
+                                color = AdventureDarkPurple,
                                 style = MaterialTheme.typography
-                                    .titleLarge,
-                                color = PyramidDarkPurple
+                                    .titleLarge
                             )
                         }
                         innerTextField()
@@ -175,7 +161,7 @@ fun CalculationPuzzleCard(
 
         if (!compact) {
             Text(
-                "Enter your answer in the green block",
+                text = "Enter your answer in the green block",
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -185,14 +171,12 @@ fun CalculationPuzzleCard(
             compact = compact,
             enabled = !answerSubmitted &&
                     answerText.toIntOrNull() != null,
-            onClick = {
-                answerText.toIntOrNull()?.let(onAnswerSubmitted)
-            }
+            onClick = onAnswerSubmitted
         )
 
         if (feedback != null) {
             Text(
-                feedback,
+                text = feedback,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
@@ -201,7 +185,7 @@ fun CalculationPuzzleCard(
 }
 
 @Composable
-private fun NumberTile(
+private fun CalculationNumberTile(
     number: Int,
     background: Color,
     foreground: Color,
@@ -211,7 +195,7 @@ private fun NumberTile(
 ) {
     Box(
         modifier = Modifier
-            .size(width = width, height = height)
+            .size(width, height)
             .background(
                 background,
                 RoundedCornerShape(12.dp)

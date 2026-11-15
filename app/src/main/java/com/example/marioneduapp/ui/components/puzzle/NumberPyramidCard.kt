@@ -14,10 +14,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,29 +25,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.data.model.NumberPyramid
 import com.example.marioneduapp.ui.components.AdventureButton
-import com.example.marioneduapp.ui.theme.AdventurePurple as Purple
-import com.example.marioneduapp.ui.theme.AdventureLavender as Lavender
-import com.example.marioneduapp.ui.theme.AdventureMint as Mint
-import com.example.marioneduapp.ui.theme.AdventureDarkPurple as DarkPurple
+import com.example.marioneduapp.ui.theme.AdventureDarkPurple
 import com.example.marioneduapp.ui.theme.AdventureGreen
-
+import com.example.marioneduapp.ui.theme.AdventureLavender
+import com.example.marioneduapp.ui.theme.AdventureMint
+import com.example.marioneduapp.ui.theme.AdventurePurple
 
 @Composable
 fun NumberPyramidCard(
     pyramid: NumberPyramid,
+    answerText: String,
+    onAnswerChange: (String) -> Unit,
     feedback: String?,
     answerSubmitted: Boolean,
-    onAnswerSubmitted: (Int) -> Unit,
+    onAnswerSubmitted: () -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false
 ) {
-    var answerText by rememberSaveable(pyramid) {
-        mutableStateOf("")
-    }
-
-    val tileWidth = if (compact) 68.dp else 76.dp
-    val tileHeight = if (compact) 42.dp else 58.dp
-    val gap = if (compact) 4.dp else 6.dp
+    val tileWidth = if (compact) 72.dp else 84.dp
+    val tileHeight = if (compact) 44.dp else 64.dp
+    val gap = if (compact) 4.dp else 8.dp
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -59,7 +52,7 @@ fun NumberPyramidCard(
         verticalArrangement = Arrangement.spacedBy(gap)
     ) {
         Text(
-            "Number Pyramid",
+            text = "Number Pyramid",
             style = if (compact) {
                 MaterialTheme.typography.titleMedium
             } else {
@@ -70,18 +63,18 @@ fun NumberPyramidCard(
 
         if (!compact) {
             Text(
-                "Each block is the sum of the two below it.",
+                text = "Each block is the sum of the two below it.",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
             )
         }
 
         PyramidTile(
-            pyramid.topNumber,
-            Purple,
-            Color.White,
-            tileWidth,
-            tileHeight
+            number = pyramid.topNumber,
+            background = AdventurePurple,
+            foreground = Color.White,
+            width = tileWidth,
+            height = tileHeight
         )
 
         Row(
@@ -91,48 +84,44 @@ fun NumberPyramidCard(
                 if (index == pyramid.missingIndex) {
                     BasicTextField(
                         value = answerText,
-                        onValueChange = { value ->
-                            if (
-                                value.length <= 4 &&
-                                value.all { it.isDigit() }
-                            ) {
-                                answerText = value
-                            }
-                        },
+                        onValueChange = onAnswerChange,
                         enabled = !answerSubmitted,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number
                         ),
                         textStyle = TextStyle(
-                            color = DarkPurple,
+                            color = AdventureDarkPurple,
                             fontSize = MaterialTheme.typography
                                 .titleLarge.fontSize,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         ),
                         modifier = Modifier
-                            .size(
-                                width = tileWidth,
-                                height = tileHeight
-                            )
+                            .size(tileWidth, tileHeight)
                             .background(
-                                Mint,
+                                AdventureMint,
                                 RoundedCornerShape(12.dp)
                             )
                             .border(
                                 2.dp,
-                                Purple,
+                                AdventurePurple,
                                 RoundedCornerShape(12.dp)
                             ),
                         decorationBox = { innerTextField ->
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.size(
+                                    tileWidth,
+                                    tileHeight
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
                                 if (answerText.isEmpty()) {
                                     Text(
-                                        "?",
+                                        text = "?",
+                                        color = AdventureDarkPurple,
                                         style = MaterialTheme.typography
-                                            .titleLarge,
-                                        color = DarkPurple
+                                            .titleLarge
                                     )
                                 }
                                 innerTextField()
@@ -141,11 +130,11 @@ fun NumberPyramidCard(
                     )
                 } else {
                     PyramidTile(
-                        number,
-                        Lavender,
-                        DarkPurple,
-                        tileWidth,
-                        tileHeight
+                        number = number,
+                        background = AdventureLavender,
+                        foreground = AdventureDarkPurple,
+                        width = tileWidth,
+                        height = tileHeight
                     )
                 }
             }
@@ -156,11 +145,11 @@ fun NumberPyramidCard(
         ) {
             pyramid.bottomRow.forEach { number ->
                 PyramidTile(
-                    number,
-                    Mint,
-                    AdventureGreen,
-                    tileWidth,
-                    tileHeight
+                    number = number,
+                    background = AdventureMint,
+                    foreground = AdventureGreen,
+                    width = tileWidth,
+                    height = tileHeight
                 )
             }
         }
@@ -170,14 +159,12 @@ fun NumberPyramidCard(
             compact = compact,
             enabled = !answerSubmitted &&
                     answerText.toIntOrNull() != null,
-            onClick = {
-                answerText.toIntOrNull()?.let(onAnswerSubmitted)
-            }
+            onClick = onAnswerSubmitted
         )
 
         if (feedback != null) {
             Text(
-                feedback,
+                text = feedback,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
@@ -195,10 +182,7 @@ private fun PyramidTile(
 ) {
     Box(
         modifier = Modifier
-            .size(
-                width = width,
-                height = height
-            )
+            .size(width, height)
             .background(
                 background,
                 RoundedCornerShape(12.dp)
@@ -206,7 +190,7 @@ private fun PyramidTile(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            number.toString(),
+            text = number.toString(),
             color = foreground,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,

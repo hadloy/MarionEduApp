@@ -1,16 +1,13 @@
-
 package com.example.marioneduapp.screen
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -35,24 +31,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
-
 import com.example.marioneduapp.data.model.PuzzleType
 import com.example.marioneduapp.data.remote.RetrofitClient
 import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
-
 import com.example.marioneduapp.ui.components.AdventureButton
+import com.example.marioneduapp.ui.components.GameResultsContent
+import com.example.marioneduapp.ui.components.LevelSelectionContent
 import com.example.marioneduapp.ui.components.isLandscape
 import com.example.marioneduapp.ui.components.puzzle.CalculationPuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.ImagePuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.NumberPyramidCard
-
 import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
-
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,16 +57,9 @@ fun GameScreen(
     username: String,
     modifier: Modifier = Modifier
 ) {
-
-    // Detect the current device orientation.
     val landscape = isLandscape()
 
-    // Preserve saved answer inputs across layout changes.
-    val puzzleStateHolder = rememberSaveableStateHolder()
-
-    // Build the same repositories used by our working game.
     val factory = remember(currentContext) {
-
         val sessionRepository = PuzzleSessionRepository(
             imageRepository = PuzzleAssetRepository(
                 currentContext.applicationContext
@@ -88,16 +75,13 @@ fun GameScreen(
         )
     }
 
-    // Obtain the game session ViewModel.
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
         factory = factory
     )
 
-    // Observe all game information from one StateFlow.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Format elapsed time as mm:ss.
     val formattedTime = String.format(
         Locale.US,
         "%02d:%02d",
@@ -115,13 +99,9 @@ fun GameScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-
-            // Save vertical space in landscape.
             if (!landscape) {
                 TopAppBar(
-                    title = {
-                        Text("Maths Adventure")
-                    }
+                    title = { Text("Maths Adventure") }
                 )
             }
         }
@@ -129,12 +109,8 @@ fun GameScreen(
 
         when {
 
-            // ---------------------------------------------
             // LEVEL SELECTION
-            // ---------------------------------------------
-
             uiState.selectedLevel == null -> {
-
                 Box(
                     modifier = modifier
                         .fillMaxSize()
@@ -142,124 +118,40 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-
-                        Text(
-                            text = "Welcome, $username!",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                        LevelSelectionContent(
+                            username = username,
+                            landscape = landscape,
+                            onLevelSelected = puzzleViewModel::startLevel
                         )
-
-                        Text(
-                            text = "Choose Your Adventure",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-
-                        if (landscape) {
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement =
-                                    Arrangement.spacedBy(10.dp)
-                            ) {
-
-                                LevelButton(
-                                    level = 1,
-                                    title = "Easy",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        puzzleViewModel.startLevel(1)
-                                    }
-                                )
-
-                                LevelButton(
-                                    level = 2,
-                                    title = "Medium",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        puzzleViewModel.startLevel(2)
-                                    }
-                                )
-
-                                LevelButton(
-                                    level = 3,
-                                    title = "Hard",
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        puzzleViewModel.startLevel(3)
-                                    }
-                                )
-                            }
-
-                        } else {
-
-                            LevelButton(
-                                level = 1,
-                                title = "Easy",
-                                onClick = {
-                                    puzzleViewModel.startLevel(1)
-                                }
-                            )
-
-                            LevelButton(
-                                level = 2,
-                                title = "Medium",
-                                onClick = {
-                                    puzzleViewModel.startLevel(2)
-                                }
-                            )
-
-                            LevelButton(
-                                level = 3,
-                                title = "Hard",
-                                onClick = {
-                                    puzzleViewModel.startLevel(3)
-                                }
-                            )
-                        }
                     }
                 }
             }
 
-            // ---------------------------------------------
             // LOADING
-            // ---------------------------------------------
-
             uiState.isLoading -> {
-
                 Box(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement =
-                            Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-
                         CircularProgressIndicator()
-
-                        Text(
-                            text = "Preparing Level $levelName..."
-                        )
+                        Text("Preparing Level $levelName...")
                     }
                 }
             }
 
-            // ---------------------------------------------
             // ERROR OR EMPTY SESSION
-            // ---------------------------------------------
-
             uiState.errorMessage != null ||
                     uiState.totalQuestions == 0 -> {
 
@@ -270,15 +162,12 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement =
-                            Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-
                         Text(
-                            text = uiState.errorMessage
+                            uiState.errorMessage
                                 ?: "No puzzles available."
                         )
 
@@ -296,12 +185,8 @@ fun GameScreen(
                 }
             }
 
-            // ---------------------------------------------
             // RESULTS
-            // ---------------------------------------------
-
             uiState.isComplete -> {
-
                 Box(
                     modifier = modifier
                         .fillMaxSize()
@@ -309,72 +194,36 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         modifier = Modifier
-                            .widthIn(max = 500.dp)
+                            .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement =
-                            Arrangement.spacedBy(12.dp)
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-
-                        Text(
-                            text = "Well done, $username!",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-
-                        Text(
-                            text = "Level $levelName Complete!",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-
-                        Text(
-                            text = "${uiState.score} / " +
-                                    "${uiState.totalQuestions}",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            text = "Time: $formattedTime"
-                        )
-
-                        AdventureButton(
-                            text = "Play Again",
-                            compact = landscape,
-                            onClick = puzzleViewModel::restartRound
-                        )
-
-                        AdventureButton(
-                            text = "Choose Another Level",
-                            secondary = true,
-                            compact = landscape,
-                            onClick = puzzleViewModel::changeLevel
-                        )
-
-                        AdventureButton(
-                            text = "Score History",
-                            secondary = true,
-                            compact = landscape,
-                            onClick = {
+                        GameResultsContent(
+                            username = username,
+                            levelName = levelName,
+                            score = uiState.score,
+                            totalQuestions = uiState.totalQuestions,
+                            formattedTime = formattedTime,
+                            landscape = landscape,
+                            onPlayAgain = puzzleViewModel::restartRound,
+                            onChangeLevel = puzzleViewModel::changeLevel,
+                            onScoreHistory = {
                                 navController.navigate("score")
-                            }
+                            },
+                            modifier = Modifier.widthIn(
+                                max = if (landscape) 780.dp
+                                else 500.dp
+                            )
                         )
                     }
                 }
             }
 
-            // ---------------------------------------------
             // ACTIVE GAMEPLAY
-            // ---------------------------------------------
-
             else -> {
-
                 if (landscape) {
-
-                    // LANDSCAPE: 20% status, 80% puzzle.
                     Row(
                         modifier = modifier
                             .fillMaxSize()
@@ -383,8 +232,7 @@ fun GameScreen(
                                 horizontal = 12.dp,
                                 vertical = 6.dp
                             ),
-                        horizontalArrangement =
-                            Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
 
                         Box(
@@ -393,72 +241,51 @@ fun GameScreen(
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.CenterStart
                         ) {
-
                             GameStatus(
                                 state = uiState,
+                                username = username,
                                 levelName = levelName,
                                 formattedTime = formattedTime,
                                 compact = true
                             )
                         }
 
-                        BoxWithConstraints(
+                        Box(
                             modifier = Modifier
                                 .weight(0.80f)
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.Center
                         ) {
-
-                            val availableHeight = maxHeight
-
                             key(
                                 uiState.roundNumber,
                                 uiState.questionNumber
                             ) {
-
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(
-                                            max = availableHeight
-                                        )
                                         .verticalScroll(
                                             rememberScrollState()
                                         ),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally,
-                                    verticalArrangement =
-                                        Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .widthIn(max = 620.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-
-                                        puzzleStateHolder.SaveableStateProvider(
-                                            key = "question_" +
-                                                    "${uiState.roundNumber}_" +
-                                                    "${uiState.questionNumber}"
-                                        ) {
-
-                                            GameQuestion(
-                                                state = uiState,
-                                                viewModel = puzzleViewModel,
-                                                compact = true
-                                            )
-                                        }
+                                        GameQuestion(
+                                            state = uiState,
+                                            viewModel = puzzleViewModel,
+                                            compact = true
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-
                 } else {
-
-                    // PORTRAIT: compact header and centred puzzle.
                     Column(
                         modifier = modifier
                             .fillMaxSize()
@@ -467,14 +294,12 @@ fun GameScreen(
                                 horizontal = 16.dp,
                                 vertical = 10.dp
                             ),
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp),
-                        horizontalAlignment =
-                            Alignment.CenterHorizontally
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-
                         GameStatus(
                             state = uiState,
+                            username = username,
                             levelName = levelName,
                             formattedTime = formattedTime,
                             compact = false
@@ -482,49 +307,30 @@ fun GameScreen(
 
                         HorizontalDivider()
 
-                        // The puzzle receives the remaining height.
-                        // It is centred, with scrolling if necessary.
-                        BoxWithConstraints(
+                        Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-
-                            val availableHeight = maxHeight
-
                             key(
                                 uiState.roundNumber,
                                 uiState.questionNumber
                             ) {
-
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(
-                                            max = availableHeight
-                                        )
                                         .verticalScroll(
                                             rememberScrollState()
                                         ),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally,
-                                    verticalArrangement =
-                                        Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-
-                                    puzzleStateHolder.SaveableStateProvider(
-                                        key = "question_" +
-                                                "${uiState.roundNumber}_" +
-                                                "${uiState.questionNumber}"
-                                    ) {
-
-                                        GameQuestion(
-                                            state = uiState,
-                                            viewModel = puzzleViewModel,
-                                            compact = false
-                                        )
-                                    }
+                                    GameQuestion(
+                                        state = uiState,
+                                        viewModel = puzzleViewModel,
+                                        compact = false
+                                    )
                                 }
                             }
                         }
@@ -535,43 +341,27 @@ fun GameScreen(
     }
 }
 
-// -------------------------------------------------
-// LEVEL SELECTION BUTTON
-// -------------------------------------------------
-
-@Composable
-private fun LevelButton(
-    level: Int,
-    title: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-
-    AdventureButton(
-        text = "Level $level - $title",
-        modifier = modifier,
-        onClick = onClick
-    )
-}
-
-// -------------------------------------------------
-// GAME STATUS
-// -------------------------------------------------
-
+// Status panel, shared by both orientations.
 @Composable
 private fun GameStatus(
     state: ImagePuzzleUiState,
+    username: String,
     levelName: String,
     formattedTime: String,
     compact: Boolean
 ) {
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(
-            if (compact) 8.dp else 6.dp
+            if (compact) 7.dp else 6.dp
         )
     ) {
+        Text(
+            text = "Player: $username",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1
+        )
 
         Text(
             text = "Level ${state.selectedLevel} - $levelName",
@@ -587,55 +377,41 @@ private fun GameStatus(
 
         LinearProgressIndicator(
             progress = {
-                if (state.totalQuestions == 0) {
-                    0f
-                } else {
-                    state.questionNumber.toFloat() /
-                            state.totalQuestions
-                }
+                if (state.totalQuestions == 0) 0f
+                else state.questionNumber.toFloat() /
+                        state.totalQuestions
             },
             modifier = Modifier.fillMaxWidth()
         )
 
         if (compact) {
-
             Text(
                 text = "Score: ${state.score}",
                 style = MaterialTheme.typography.bodySmall
             )
-
             Text(
                 text = "Time: $formattedTime",
                 style = MaterialTheme.typography.bodySmall
             )
-
         } else {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement =
-                    Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-
                 Text("Score: ${state.score}")
-
                 Text("Time: $formattedTime")
             }
         }
     }
 }
 
-// -------------------------------------------------
-// CURRENT PUZZLE
-// -------------------------------------------------
-
+// One puzzle display, regardless of device orientation.
 @Composable
 private fun GameQuestion(
     state: ImagePuzzleUiState,
     viewModel: ImagePuzzleViewModel,
     compact: Boolean
 ) {
-
     val puzzle = state.selectedPuzzle ?: return
 
     Column(
@@ -645,61 +421,57 @@ private fun GameQuestion(
             if (compact) 8.dp else 12.dp
         )
     ) {
-
         when (puzzle.type) {
-
             PuzzleType.IMAGE -> {
-
                 puzzle.imageName?.let { path ->
-
                     ImagePuzzleCard(
                         imagePath = path,
+                        answerText = state.answerText,
+                        onAnswerChange = viewModel::updateAnswer,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
                         onAnswerSubmitted =
-                            viewModel::submitAnswer
+                            viewModel::submitCurrentAnswer
                     )
                 }
             }
 
             PuzzleType.PYRAMID -> {
-
                 puzzle.pyramid?.let { pyramid ->
-
                     NumberPyramidCard(
                         pyramid = pyramid,
+                        answerText = state.answerText,
+                        onAnswerChange = viewModel::updateAnswer,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
                         onAnswerSubmitted =
-                            viewModel::submitAnswer
+                            viewModel::submitCurrentAnswer
                     )
                 }
             }
 
             PuzzleType.CALCULATION -> {
-
                 puzzle.calculation?.let { question ->
-
                     CalculationPuzzleCard(
                         question = question,
+                        answerText = state.answerText,
+                        onAnswerChange = viewModel::updateAnswer,
                         feedback = state.feedback,
                         answerSubmitted = state.answerSubmitted,
                         compact = compact,
                         onAnswerSubmitted =
-                            viewModel::submitAnswer
+                            viewModel::submitCurrentAnswer
                     )
                 }
             }
         }
 
         if (state.answerSubmitted) {
-
             AdventureButton(
                 text = if (
-                    state.questionNumber ==
-                    state.totalQuestions
+                    state.questionNumber == state.totalQuestions
                 ) {
                     "See Results"
                 } else {
