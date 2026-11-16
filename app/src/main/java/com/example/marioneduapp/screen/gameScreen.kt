@@ -1,8 +1,9 @@
 package com.example.marioneduapp.screen
 
 import android.content.Context
+import android.net.Uri
 
-// Compose layouts.
+// Compose layout components.
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
-// Material 3.
+// Material 3 components.
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -25,6 +26,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 
 // Compose state and styling.
@@ -36,14 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-// Lifecycle, navigation and database.
+// Lifecycle, navigation and Room.
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.room.Room
 
-// Existing models, API and database.
+// Existing database, models and API.
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.data.model.PuzzleType
 import com.example.marioneduapp.data.remote.RetrofitClient
@@ -55,7 +58,7 @@ import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
 
-// Reusable components.
+// Shared UI components.
 import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.GameResultsContent
 import com.example.marioneduapp.ui.components.LevelSelectionContent
@@ -74,20 +77,12 @@ import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
 import java.util.Locale
 
 /**
- * Main Maths Adventure game screen.
+ * Main gameplay screen.
  *
- * The existing ViewModel manages:
- * - Level selection
- * - Questions
- * - Shared answer input
- * - Score and timer
- * - Result saving to Room
+ * The game ViewModel manages questions, answers, timer,
+ * score and Room saving.
  *
- * This screen focuses on displaying those values.
- *
- * New layout improvement:
- * Next Question remains visible outside the
- * scrollable puzzle content.
+ * GameScreen displays the state and provides navigation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,19 +92,10 @@ fun GameScreen(
     username: String,
     modifier: Modifier = Modifier
 ) {
-
-    // Detect portrait or landscape orientation.
     val landscape = isLandscape()
 
-    /**
-     * Create dependencies for the game ViewModel.
-     *
-     * remember avoids recreating these objects
-     * during ordinary recomposition.
-     */
+    // Prepare the repositories for game questions and results.
     val factory = remember(currentContext, username) {
-
-        // Loads images, generates pyramids and API questions.
         val sessionRepository = PuzzleSessionRepository(
             imageRepository = PuzzleAssetRepository(
                 currentContext.applicationContext
@@ -120,14 +106,13 @@ fun GameScreen(
             )
         )
 
-        // Open the existing Room database.
+        // Use the same database as Score History and Settings.
         val database = Room.databaseBuilder(
             currentContext.applicationContext,
             AppDatabase::class.java,
             "app_db"
         ).build()
 
-        // Saves completed games to the same database.
         val resultRepository = GameResultRepository(
             dao = database.appDao()
         )
@@ -139,16 +124,15 @@ fun GameScreen(
         )
     }
 
-    // Get the game ViewModel.
+    // Obtain the existing game ViewModel.
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
         factory = factory
     )
 
-    // Observe the current game state.
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Convert elapsed seconds to mm:ss.
+    // Format the running timer as minutes and seconds.
     val formattedTime = String.format(
         Locale.US,
         "%02d:%02d",
@@ -156,7 +140,6 @@ fun GameScreen(
         uiState.elapsedSeconds % 60
     )
 
-    // Difficulty display name.
     val levelName = when (uiState.selectedLevel) {
         1 -> "Easy"
         2 -> "Medium"
@@ -165,22 +148,51 @@ fun GameScreen(
     }
 
     /**
-     * Scaffold provides the portrait app bar.
+     * Return from Level Selection to the Home dashboard.
      *
-     * AppNav owns the bottom navigation bar.
-     * GameScreen therefore does not add another one.
+     * popBackStack works when Home opened the game.
+     * The username-aware fallback handles other entry paths.
+     *
+     * We only show this action before a round starts.
      */
+    val backToHome: () -> Unit = {
+        if (!navController.popBackStack()) {
+            navController.navigate(
+                "home/${Uri.encode(username)}"
+            ) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
 
+        topBar = {
             if (!landscape) {
                 TopAppBar(
                     title = {
                         Text(
-                            text = "Maths Adventure",
+                            text = if (uiState.selectedLevel == null) {
+                                "Choose Your Adventure"
+                            } else {
+                                "Maths Adventure"
+                            },
                             style = MaterialTheme.typography.titleLarge
                         )
+                    },
+
+                    // Back arrow only appears on Level Selection.
+                    navigationIcon = {
+                        if (uiState.selectedLevel == null) {
+                            TextButton(onClick = backToHome) {
+                                Text(
+                                    text = "←",
+                                    fontSize = 28.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 )
             }
@@ -189,54 +201,78 @@ fun GameScreen(
 
         when {
 
-            // ==========================================
+            // ============================================
             // LEVEL SELECTION
-            // ==========================================
-
+            // ============================================
             uiState.selectedLevel == null -> {
 
-                Box(
+                Column(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(innerPadding)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
                 ) {
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    // Landscape has no app bar, so show
+                    // its own fixed back arrow at the top.
+                    if (landscape) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = backToHome) {
+                                Text(
+                                    text = "←",
+                                    fontSize = 28.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
 
-                        LevelSelectionContent(
-                            username = username,
-                            landscape = landscape,
-                            onLevelSelected = puzzleViewModel::startLevel
-                        )
+                            Text(
+                                text = "Choose Your Adventure",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+
+                    // Level selection stays centred in the
+                    // remaining space and can scroll if needed.
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            LevelSelectionContent(
+                                username = username,
+                                landscape = landscape,
+                                onLevelSelected = puzzleViewModel::startLevel
+                            )
+                        }
                     }
                 }
             }
 
-            // ==========================================
-            // LOADING
-            // ==========================================
-
+            // ============================================
+            // LOADING QUESTIONS
+            // ============================================
             uiState.isLoading -> {
-
                 Box(
                     modifier = modifier
                         .fillMaxSize()
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-
                         CircularProgressIndicator()
 
                         Text(
@@ -247,10 +283,9 @@ fun GameScreen(
                 }
             }
 
-            // ==========================================
+            // ============================================
             // ERROR OR EMPTY SESSION
-            // ==========================================
-
+            // ============================================
             uiState.errorMessage != null ||
                     (
                             uiState.totalQuestions == 0 &&
@@ -264,12 +299,10 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-
                         Text(
                             text = uiState.errorMessage
                                 ?: "No puzzles available.",
@@ -290,12 +323,10 @@ fun GameScreen(
                 }
             }
 
-            // ==========================================
-            // RESULTS
-            // ==========================================
-
+            // ============================================
+            // GAME RESULTS
+            // ============================================
             uiState.isComplete -> {
-
                 Box(
                     modifier = modifier
                         .fillMaxSize()
@@ -303,7 +334,6 @@ fun GameScreen(
                         .padding(16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Column(
                         modifier = Modifier
                             .widthIn(
@@ -315,7 +345,7 @@ fun GameScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
 
-                        // Final score, time and result actions.
+                        // Displays the final score and actions.
                         GameResultsContent(
                             username = username,
                             levelName = levelName,
@@ -330,9 +360,9 @@ fun GameScreen(
                             }
                         )
 
-                        // Display status of the Room insertion.
+                        // Keep Room confirmation directly under
+                        // the results, as in the working version.
                         when {
-
                             uiState.isSavingResult -> {
                                 Text(
                                     text = "Saving your score...",
@@ -362,18 +392,14 @@ fun GameScreen(
                 }
             }
 
-            // ==========================================
-            // ACTIVE GAME
-            // ==========================================
-
+            // ============================================
+            // ACTIVE GAMEPLAY
+            // ============================================
             else -> {
-
                 if (landscape) {
 
-                    // ----------------------------------
-                    // LANDSCAPE GAMEPLAY
-                    // ----------------------------------
-
+                    // LANDSCAPE:
+                    // Status on the left, puzzle on the right.
                     Row(
                         modifier = modifier
                             .fillMaxSize()
@@ -385,19 +411,12 @@ fun GameScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
 
-                        /**
-                         * LEFT: player information.
-                         *
-                         * 24% of the width is reserved
-                         * for the status panel.
-                         */
                         Box(
                             modifier = Modifier
                                 .weight(0.24f)
                                 .fillMaxHeight(),
                             contentAlignment = Alignment.CenterStart
                         ) {
-
                             GameStatus(
                                 state = uiState,
                                 username = username,
@@ -407,12 +426,8 @@ fun GameScreen(
                             )
                         }
 
-                        /**
-                         * RIGHT: question and navigation.
-                         *
-                         * A Column allows us to reserve space
-                         * for Next Question at the bottom.
-                         */
+                        // Separate the scrollable puzzle from
+                        // the fixed Next Question button.
                         Column(
                             modifier = Modifier
                                 .weight(0.76f)
@@ -421,22 +436,18 @@ fun GameScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
 
-                            // Scroll ONLY the puzzle, not Next Question.
                             BoxWithConstraints(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth(),
                                 contentAlignment = Alignment.Center
                             ) {
-
                                 val availableHeight = maxHeight
 
-                                // Reset scroll when the question changes.
                                 key(
                                     uiState.roundNumber,
                                     uiState.questionNumber
                                 ) {
-
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -444,19 +455,15 @@ fun GameScreen(
                                                 rememberScrollState()
                                             )
                                             .heightIn(min = availableHeight),
-                                        horizontalAlignment =
-                                            Alignment.CenterHorizontally,
-                                        verticalArrangement =
-                                            Arrangement.Center
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
                                     ) {
-
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .widthIn(max = 650.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
-
                                             GameQuestion(
                                                 state = uiState,
                                                 viewModel = puzzleViewModel,
@@ -467,17 +474,8 @@ fun GameScreen(
                                 }
                             }
 
-                            /**
-                             * STICKY NEXT QUESTION
-                             *
-                             * This button is outside the
-                             * scrollable puzzle area.
-                             *
-                             * It remains visible when feedback
-                             * appears or an image is tall.
-                             */
+                            // Keep this button above the bottom bar.
                             if (uiState.answerSubmitted) {
-
                                 AdventureButton(
                                     text = if (
                                         uiState.questionNumber ==
@@ -496,10 +494,8 @@ fun GameScreen(
 
                 } else {
 
-                    // ----------------------------------
-                    // PORTRAIT GAMEPLAY
-                    // ----------------------------------
-
+                    // PORTRAIT:
+                    // Status at top, puzzle in remaining space.
                     Column(
                         modifier = modifier
                             .fillMaxSize()
@@ -511,8 +507,6 @@ fun GameScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-
-                        // Player information stays at the top.
                         GameStatus(
                             state = uiState,
                             username = username,
@@ -523,29 +517,18 @@ fun GameScreen(
 
                         HorizontalDivider()
 
-                        /**
-                         * Scrollable puzzle content.
-                         *
-                         * The image and Submit button can
-                         * move if the keyboard needs space.
-                         *
-                         * Next Question remains outside
-                         * this scrolling section.
-                         */
                         BoxWithConstraints(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-
                             val availableHeight = maxHeight
 
                             key(
                                 uiState.roundNumber,
                                 uiState.questionNumber
                             ) {
-
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -553,12 +536,9 @@ fun GameScreen(
                                             rememberScrollState()
                                         )
                                         .heightIn(min = availableHeight),
-                                    horizontalAlignment =
-                                        Alignment.CenterHorizontally,
-                                    verticalArrangement =
-                                        Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-
                                     GameQuestion(
                                         state = uiState,
                                         viewModel = puzzleViewModel,
@@ -568,14 +548,8 @@ fun GameScreen(
                             }
                         }
 
-                        /**
-                         * PORTRAIT NEXT QUESTION
-                         *
-                         * Place the button below the scrollable
-                         * puzzle and above the bottom navigation.
-                         */
+                        // Sticky action: never part of puzzle scroll.
                         if (uiState.answerSubmitted) {
-
                             AdventureButton(
                                 text = if (
                                     uiState.questionNumber ==
@@ -595,15 +569,9 @@ fun GameScreen(
     }
 }
 
-// ==============================================
-// GAME STATUS
-// ==============================================
-
 /**
- * Displays the player's session information.
- *
- * Compact layout is used in landscape.
- * The full layout is used in portrait.
+ * Displays the current player, difficulty,
+ * question progress, score and timer.
  */
 @Composable
 private fun GameStatus(
@@ -613,7 +581,6 @@ private fun GameStatus(
     formattedTime: String,
     compact: Boolean
 ) {
-
     val progress = if (state.totalQuestions > 0) {
         state.questionNumber.toFloat() / state.totalQuestions
     } else {
@@ -626,22 +593,18 @@ private fun GameStatus(
             if (compact) 5.dp else 8.dp
         )
     ) {
-
-        // Player nickname.
         Text(
             text = "Player: $username",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
 
-        // Current difficulty.
         Text(
             text = "Level ${state.selectedLevel} - $levelName",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
 
-        // Progress through the ten questions.
         Text(
             text = "Question ${state.questionNumber} of ${state.totalQuestions}",
             style = MaterialTheme.typography.bodyMedium
@@ -653,7 +616,6 @@ private fun GameStatus(
         )
 
         if (compact) {
-
             Text(
                 text = "Score: ${state.score} / ${state.totalQuestions}",
                 style = MaterialTheme.typography.bodyMedium,
@@ -667,12 +629,10 @@ private fun GameStatus(
             )
 
         } else {
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-
                 Text(
                     text = "Score: ${state.score} / ${state.totalQuestions}",
                     style = MaterialTheme.typography.bodyLarge,
@@ -689,18 +649,14 @@ private fun GameStatus(
     }
 }
 
-// ==============================================
-// CURRENT PUZZLE
-// ==============================================
-
 /**
- * Displays the appropriate puzzle card.
+ * Displays the active puzzle.
  *
- * Next Question is no longer rendered here.
- * GameScreen places it outside the scrollable area.
+ * answerText remains owned by the ViewModel,
+ * which preserves it across normal rotation.
  *
- * Every card still receives the same ViewModel
- * answerText, preserving answers during rotation.
+ * Next Question is intentionally handled outside
+ * this component so it stays visible.
  */
 @Composable
 private fun GameQuestion(
@@ -708,7 +664,6 @@ private fun GameQuestion(
     viewModel: ImagePuzzleViewModel,
     compact: Boolean
 ) {
-
     val puzzle = state.selectedPuzzle ?: return
 
     Column(
@@ -716,14 +671,10 @@ private fun GameQuestion(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
         when (puzzle.type) {
 
-            // IMAGE PUZZLE
             PuzzleType.IMAGE -> {
-
                 puzzle.imageName?.let { path ->
-
                     ImagePuzzleCard(
                         imagePath = path,
                         answerText = state.answerText,
@@ -737,11 +688,8 @@ private fun GameQuestion(
                 }
             }
 
-            // NUMBER PYRAMID
             PuzzleType.PYRAMID -> {
-
                 puzzle.pyramid?.let { pyramid ->
-
                     NumberPyramidCard(
                         pyramid = pyramid,
                         answerText = state.answerText,
@@ -755,11 +703,8 @@ private fun GameQuestion(
                 }
             }
 
-            // ARITHMETIC CALCULATION
             PuzzleType.CALCULATION -> {
-
                 puzzle.calculation?.let { question ->
-
                     CalculationPuzzleCard(
                         question = question,
                         answerText = state.answerText,

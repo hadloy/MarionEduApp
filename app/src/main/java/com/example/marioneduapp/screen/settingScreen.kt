@@ -5,16 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,24 +19,24 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -48,24 +45,22 @@ import androidx.room.Room
 import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.data.repository.GameResultRepository
 import com.example.marioneduapp.database.AppDatabase
-import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.isLandscape
 import com.example.marioneduapp.viewModel.ResetScoresViewModel
 import com.example.marioneduapp.viewModel.ResetScoresViewModelFactory
 
 /**
- * Maths Adventure Settings screen.
+ * Maths Adventure Settings.
  *
- * This screen manages the interface for:
+ * The back arrow is always visible at the top.
+ * Only the settings content scrolls.
  *
- * 1. Appearance: Light, Dark or System
- * 2. Background music: On or Off
- * 3. Sound effects: On or Off
- * 4. Deleting saved scores with confirmation
- *
- * MainActivity saves appearance and audio preferences.
- * ResetScoresViewModel handles deleting Room records.
+ * The screen manages:
+ * - Appearance preferences
+ * - Future audio preferences
+ * - Resetting saved scores with confirmation
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingScreen(
     navController: NavHostController,
@@ -77,19 +72,10 @@ fun SettingScreen(
     onSoundEffectsEnabledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-
-    // Detect whether the phone is in landscape.
     val landscape = isLandscape()
-
-    // Use the application context to access the database.
     val context = LocalContext.current.applicationContext
 
-    /**
-     * Open the SAME Room database used by GameScreen.
-     *
-     * Do not change "app_db" unless it has been changed
-     * everywhere else in the project.
-     */
+    // Open the same Room database used by gameplay.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -98,14 +84,12 @@ fun SettingScreen(
         ).build()
     }
 
-    // Provide the existing DAO to the repository.
+    // The repository handles database operations.
     val repository = remember(database) {
-        GameResultRepository(
-            dao = database.appDao()
-        )
+        GameResultRepository(database.appDao())
     }
 
-    // Create the reset ViewModel using dependency injection.
+    // Create the ViewModel responsible for deleting scores.
     val factory = remember(repository) {
         ResetScoresViewModelFactory(repository)
     }
@@ -114,61 +98,48 @@ fun SettingScreen(
         factory = factory
     )
 
-    // Observe the deletion status.
     val resetState by resetViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    /**
-     * Controls the confirmation dialog.
-     *
-     * rememberSaveable preserves the dialog's visibility
-     * during normal orientation changes.
-     */
+    // Keep the confirmation dialog visible during rotation.
     var showDeleteDialog by rememberSaveable {
         mutableStateOf(false)
     }
 
+    // Navigate back to the screen that opened Settings.
+    val goBack: () -> Unit = {
+        if (!navController.popBackStack()) {
+            navController.navigate("landing")
+        }
+    }
+
     /**
-     * Confirmation dialog.
-     *
-     * Nothing is deleted when the player taps Cancel.
-     * Room is only modified after tapping Delete.
+     * Never delete scores without confirmation.
+     * Cancel does not modify Room.
      */
     if (showDeleteDialog) {
-
         AlertDialog(
             onDismissRequest = {
                 showDeleteDialog = false
             },
-
             title = {
-                Text(
-                    text = "Delete all saved scores?"
-                )
+                Text("Delete all saved scores?")
             },
-
             text = {
                 Text(
-                    text = "This will permanently remove " +
-                            "all completed game results from " +
-                            "this device. This cannot be undone. " +
+                    "This permanently removes all completed " +
+                            "game results from this device. " +
                             "Your appearance and audio settings " +
-                            "will not change."
+                            "will not be changed."
                 )
             },
-
-            // Delete is a destructive action.
             confirmButton = {
-
                 TextButton(
                     onClick = {
-
-                        // Close the dialog first.
                         showDeleteDialog = false
-
-                        // Perform the deletion using the ViewModel.
                         resetViewModel.deleteAllScores()
-                    }
+                    },
+                    enabled = !resetState.isDeleting
                 ) {
                     Text(
                         text = "Delete",
@@ -176,9 +147,7 @@ fun SettingScreen(
                     )
                 }
             },
-
             dismissButton = {
-
                 TextButton(
                     onClick = {
                         showDeleteDialog = false
@@ -190,100 +159,116 @@ fun SettingScreen(
         )
     }
 
-    // Apply the current Light or Dark theme.
-    Surface(
-        modifier = modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground
-    ) {
+    /**
+     * Scaffold separates the fixed header
+     * from the scrollable Settings content.
+     *
+     * The shared bottom bar is already managed by AppNav,
+     * so we do not add another bottom bar here.
+     */
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "Settings",
+                        style = if (landscape) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.titleLarge
+                        }
+                    )
+                },
+                navigationIcon = {
+                    TextButton(onClick = goBack) {
+                        Text(
+                            text = "←",
+                            fontSize = 28.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
 
-        if (landscape) {
+        // Only this area scrolls; the back arrow remains fixed.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    horizontal = if (landscape) 12.dp else 16.dp,
+                    vertical = if (landscape) 6.dp else 16.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
 
-            // ==========================================
-            // LANDSCAPE SETTINGS
-            // ==========================================
-
-            /**
-             * Three columns:
-             * - Appearance
-             * - Audio
-             * - Saved Scores
-             *
-             * The screen uses its width instead of
-             * requiring a long vertical scroll.
-             */
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(
-                        horizontal = 12.dp,
-                        vertical = 6.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-
+            if (!landscape) {
                 Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
+                    text = "Personalise your Maths Adventure",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
 
+            if (landscape) {
+
+                /**
+                 * LANDSCAPE
+                 *
+                 * Three cards share the horizontal space.
+                 * If accessibility settings enlarge text,
+                 * only the content can scroll.
+                 */
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .widthIn(max = 1000.dp)
+                        .fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
 
-                    // APPEARANCE CARD
                     SettingsCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.weight(1f),
                         compact = true
                     ) {
-
                         Text(
                             text = "Appearance",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleSmall
                         )
 
                         ThemeOption(
-                            title = "Light",
-                            value = AppPreferences.THEME_LIGHT,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
+                            "Light",
+                            AppPreferences.THEME_LIGHT,
+                            themeMode,
+                            onThemeModeChange
                         )
-
                         ThemeOption(
-                            title = "Dark",
-                            value = AppPreferences.THEME_DARK,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
+                            "Dark",
+                            AppPreferences.THEME_DARK,
+                            themeMode,
+                            onThemeModeChange
                         )
-
                         ThemeOption(
-                            title = "System",
-                            value = AppPreferences.THEME_SYSTEM,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
+                            "System",
+                            AppPreferences.THEME_SYSTEM,
+                            themeMode,
+                            onThemeModeChange
                         )
                     }
 
-                    // AUDIO CARD
                     SettingsCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.weight(1f),
                         compact = true
                     ) {
-
                         Text(
                             text = "Audio",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleSmall
                         )
 
                         AudioSettingRow(
@@ -301,18 +286,13 @@ fun SettingScreen(
                         )
                     }
 
-                    // SAVED SCORES CARD
                     SettingsCard(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.weight(1f),
                         compact = true
                     ) {
-
                         Text(
                             text = "Saved Scores",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleSmall
                         )
 
                         ResetScoresSection(
@@ -327,141 +307,77 @@ fun SettingScreen(
                     }
                 }
 
-                // Back button remains visible at the bottom.
-                AdventureButton(
-                    text = "Back",
-                    secondary = true,
-                    compact = true,
-                    onClick = {
-                        if (!navController.popBackStack()) {
-                            navController.navigate("landing")
-                        }
-                    }
-                )
-            }
+            } else {
 
-        } else {
-
-            // ==========================================
-            // PORTRAIT SETTINGS
-            // ==========================================
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-
-                // Allow scrolling on short portrait screens.
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 760.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-
+                // PORTRAIT: stack the three cards vertically.
+                SettingsCard {
                     Text(
-                        text = "Settings",
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = "Appearance",
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
 
                     Text(
-                        text = "Personalise your Maths Adventure",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "Choose your preferred colour theme.",
+                        style = MaterialTheme.typography.bodyMedium
                     )
 
-                    // APPEARANCE CARD
-                    SettingsCard {
+                    ThemeOption(
+                        "Light mode",
+                        AppPreferences.THEME_LIGHT,
+                        themeMode,
+                        onThemeModeChange
+                    )
+                    ThemeOption(
+                        "Dark mode",
+                        AppPreferences.THEME_DARK,
+                        themeMode,
+                        onThemeModeChange
+                    )
+                    ThemeOption(
+                        "Follow device",
+                        AppPreferences.THEME_SYSTEM,
+                        themeMode,
+                        onThemeModeChange
+                    )
+                }
 
-                        Text(
-                            text = "Appearance",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                SettingsCard {
+                    Text(
+                        text = "Audio",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                        Text(
-                            text = "Choose your preferred colour theme.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    AudioSettingRow(
+                        title = "Background music",
+                        description = "Gentle music during gameplay",
+                        checked = musicEnabled,
+                        onCheckedChange = onMusicEnabledChange
+                    )
 
-                        ThemeOption(
-                            title = "Light mode",
-                            value = AppPreferences.THEME_LIGHT,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
-                        )
+                    AudioSettingRow(
+                        title = "Sound effects",
+                        description = "Correct and incorrect answer sounds",
+                        checked = soundEffectsEnabled,
+                        onCheckedChange = onSoundEffectsEnabledChange
+                    )
+                }
 
-                        ThemeOption(
-                            title = "Dark mode",
-                            value = AppPreferences.THEME_DARK,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
-                        )
+                SettingsCard {
+                    Text(
+                        text = "Saved Scores",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
 
-                        ThemeOption(
-                            title = "Follow device",
-                            value = AppPreferences.THEME_SYSTEM,
-                            selectedValue = themeMode,
-                            onSelect = onThemeModeChange
-                        )
-                    }
-
-                    // AUDIO CARD
-                    SettingsCard {
-
-                        Text(
-                            text = "Audio",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        AudioSettingRow(
-                            title = "Background music",
-                            description = "Gentle music during gameplay",
-                            checked = musicEnabled,
-                            onCheckedChange = onMusicEnabledChange
-                        )
-
-                        AudioSettingRow(
-                            title = "Sound effects",
-                            description = "Correct and incorrect answer sounds",
-                            checked = soundEffectsEnabled,
-                            onCheckedChange = onSoundEffectsEnabledChange
-                        )
-                    }
-
-                    // SAVED SCORES CARD
-                    SettingsCard {
-
-                        Text(
-                            text = "Saved Scores",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        ResetScoresSection(
-                            compact = false,
-                            isDeleting = resetState.isDeleting,
-                            message = resetState.message,
-                            error = resetState.error,
-                            onDeleteClick = {
-                                showDeleteDialog = true
-                            }
-                        )
-                    }
-
-                    AdventureButton(
-                        text = "Back",
-                        secondary = true,
-                        onClick = {
-                            if (!navController.popBackStack()) {
-                                navController.navigate("landing")
-                            }
+                    ResetScoresSection(
+                        compact = false,
+                        isDeleting = resetState.isDeleting,
+                        message = resetState.message,
+                        error = resetState.error,
+                        onDeleteClick = {
+                            showDeleteDialog = true
                         }
                     )
                 }
@@ -471,9 +387,7 @@ fun SettingScreen(
 }
 
 /**
- * Reusable card for grouping related Settings controls.
- *
- * compact = true reduces padding in landscape.
+ * Shared card wrapper for related settings.
  */
 @Composable
 private fun SettingsCard(
@@ -481,7 +395,6 @@ private fun SettingsCard(
     compact: Boolean = false,
     content: @Composable () -> Unit
 ) {
-
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -489,7 +402,6 @@ private fun SettingsCard(
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-
         Column(
             modifier = Modifier.padding(
                 if (compact) 8.dp else 14.dp
@@ -504,35 +416,27 @@ private fun SettingsCard(
 }
 
 /**
- * One selectable theme preference.
+ * Radio choice for one appearance mode.
  *
- * Selected values are managed by MainActivity
- * and persisted using AppPreferences.
+ * MainActivity saves the selected value.
  */
 @Composable
 private fun ThemeOption(
     title: String,
     value: String,
     selectedValue: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    onSelect: (String) -> Unit
 ) {
-
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .clickable {
-                onSelect(value)
-            },
+            .clickable { onSelect(value) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-
         RadioButton(
             selected = selectedValue == value,
-            onClick = {
-                onSelect(value)
-            }
+            onClick = { onSelect(value) }
         )
 
         Text(
@@ -543,10 +447,10 @@ private fun ThemeOption(
 }
 
 /**
- * One audio switch.
+ * Reusable saved audio preference.
  *
- * Music and sound effects remain independent.
- * MainActivity saves each preference separately.
+ * Playback is not implemented yet; these controls
+ * only store the player's preferences.
  */
 @Composable
 private fun AudioSettingRow(
@@ -555,23 +459,20 @@ private fun AudioSettingRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
                 onCheckedChange(!checked)
             }
-            .padding(vertical = 2.dp),
+            .padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
@@ -579,7 +480,6 @@ private fun AudioSettingRow(
             )
 
             if (description != null) {
-
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodySmall,
@@ -596,12 +496,10 @@ private fun AudioSettingRow(
 }
 
 /**
- * Saved Scores controls.
+ * Reset controls, including deletion status.
  *
- * This function only displays the delete action and status.
- * It does NOT directly delete database records.
- *
- * Deletion happens in ResetScoresViewModel after confirmation.
+ * Room is only changed by ResetScoresViewModel
+ * after the player confirms the dialog.
  */
 @Composable
 private fun ResetScoresSection(
@@ -611,14 +509,11 @@ private fun ResetScoresSection(
     error: String?,
     onDeleteClick: () -> Unit
 ) {
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-
         if (!compact) {
-
             Text(
                 text = "Delete your completed game history.",
                 style = MaterialTheme.typography.bodySmall,
@@ -626,7 +521,6 @@ private fun ResetScoresSection(
             )
         }
 
-        // Use a destructive-action colour for clarity.
         OutlinedButton(
             onClick = onDeleteClick,
             enabled = !isDeleting,
@@ -635,7 +529,6 @@ private fun ResetScoresSection(
                 contentColor = MaterialTheme.colorScheme.error
             )
         ) {
-
             Text(
                 text = if (compact) {
                     "Reset Scores"
@@ -646,28 +539,17 @@ private fun ResetScoresSection(
             )
         }
 
-        // Display progress while Room deletes the rows.
         if (isDeleting) {
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-
-                CircularProgressIndicator(
-                    modifier = Modifier.padding(2.dp)
-                )
-
-                Text(
-                    text = "Deleting...",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                CircularProgressIndicator()
+                Text("Deleting...")
             }
         }
 
-        // Show success only after Room confirms deletion.
         if (message != null) {
-
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodySmall,
@@ -675,9 +557,7 @@ private fun ResetScoresSection(
             )
         }
 
-        // Display errors if deletion fails.
         if (error != null) {
-
             Text(
                 text = error,
                 style = MaterialTheme.typography.bodySmall,
