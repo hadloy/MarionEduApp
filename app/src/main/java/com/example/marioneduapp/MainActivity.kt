@@ -1,6 +1,7 @@
 package com.example.marioneduapp
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 
 import androidx.activity.ComponentActivity
@@ -21,13 +22,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Modifier
@@ -39,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 
@@ -46,14 +52,14 @@ import androidx.room.Room
 
 import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.database.AppDatabase
-
 import com.example.marioneduapp.screen.GameScreen
+import com.example.marioneduapp.screen.HomeScreen
 import com.example.marioneduapp.screen.LandingScreen
 import com.example.marioneduapp.screen.ScoreScreen
 import com.example.marioneduapp.screen.SettingScreen
-
+import com.example.marioneduapp.ui.components.AppBottomBar
+import com.example.marioneduapp.ui.components.isLandscape
 import com.example.marioneduapp.ui.theme.MarionEduAppTheme
-
 import com.example.marioneduapp.viewModel.AppViewModel
 import com.example.marioneduapp.viewModel.AppViewModelFactory
 
@@ -61,110 +67,70 @@ import com.example.marioneduapp.viewModel.AppViewModelFactory
  * Main entry point for Maths Adventure.
  *
  * Responsibilities:
- * - Load saved settings
- * - Apply the selected appearance
- * - Pass the settings to our navigation screens
+ * - Load and save preferences.
+ * - Apply the current theme.
+ * - Display the application navigation system.
  *
- * Game logic remains in its own ViewModels.
+ * Game logic and Room score saving remain in
+ * their existing ViewModels and repositories.
  */
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Draw behind Android's system bars.
         enableEdgeToEdge()
 
-        // Use the application context for preferences.
         val currentContext = applicationContext
 
         setContent {
 
-            /**
-             * Create AppPreferences once for this composition.
-             *
-             * The class reads and writes Android SharedPreferences.
-             * It stores settings independently of our Room database.
-             */
-            val appPreferences = remember {
+            // Read persistent appearance and audio settings.
+            val preferences = remember {
                 AppPreferences(currentContext)
             }
 
-            /**
-             * Load the saved settings on application startup.
-             *
-             * Compose observes these mutableStateOf values.
-             * Whenever a value changes, the relevant UI updates.
-             */
             var themeMode by remember {
-                mutableStateOf(appPreferences.themeMode)
+                mutableStateOf(preferences.themeMode)
             }
 
             var musicEnabled by remember {
-                mutableStateOf(appPreferences.musicEnabled)
+                mutableStateOf(preferences.musicEnabled)
             }
 
             var soundEffectsEnabled by remember {
-                mutableStateOf(appPreferences.soundEffectsEnabled)
+                mutableStateOf(preferences.soundEffectsEnabled)
             }
 
-            /**
-             * Apply either the selected theme or the device theme.
-             *
-             * SYSTEM uses the current Android appearance.
-             */
-            val systemDark = isSystemInDarkTheme()
-
+            // Choose the correct colour scheme.
             val darkTheme = when (themeMode) {
                 AppPreferences.THEME_LIGHT -> false
                 AppPreferences.THEME_DARK -> true
-                else -> systemDark
+                else -> isSystemInDarkTheme()
             }
 
-            /**
-             * The theme wraps the entire navigation system.
-             *
-             * Therefore, changing the appearance in Settings
-             * updates Landing, Game, Results and other screens.
-             */
-            MarionEduAppTheme(
-                darkTheme = darkTheme
-            ) {
+            // Wrap every screen in the selected theme.
+            MarionEduAppTheme(darkTheme = darkTheme) {
 
                 AppNav(
                     currentContext = currentContext,
 
                     themeMode = themeMode,
-
                     onThemeModeChange = { newMode ->
-
-                        // Update Compose immediately.
                         themeMode = newMode
-
-                        // Save the selected theme on the device.
-                        appPreferences.themeMode = newMode
+                        preferences.themeMode = newMode
                     },
 
                     musicEnabled = musicEnabled,
-
                     onMusicEnabledChange = { enabled ->
-
-                        // Update the switch immediately.
                         musicEnabled = enabled
-
-                        // Store the preference for future launches.
-                        appPreferences.musicEnabled = enabled
+                        preferences.musicEnabled = enabled
                     },
 
                     soundEffectsEnabled = soundEffectsEnabled,
-
                     onSoundEffectsEnabledChange = { enabled ->
-
-                        // Update the switch immediately.
                         soundEffectsEnabled = enabled
-
-                        // Store the preference for future launches.
-                        appPreferences.soundEffectsEnabled = enabled
+                        preferences.soundEffectsEnabled = enabled
                     }
                 )
             }
@@ -173,108 +139,276 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * Navigation controller for Maths Adventure.
+ * Application navigation.
  *
- * We pass the three preferences only to Settings.
- * Other screens keep their existing interfaces.
+ * Navigation flow:
+ *
+ * Welcome -> Home -> Game
+ *                  -> Scores
+ *                  -> Settings
+ *
+ * The bottom navigation bar is shown after the
+ * player has entered a nickname.
  */
 @Composable
 fun AppNav(
     currentContext: Context,
-
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
-
     musicEnabled: Boolean,
     onMusicEnabledChange: (Boolean) -> Unit,
-
     soundEffectsEnabled: Boolean,
     onSoundEffectsEnabledChange: (Boolean) -> Unit,
-
     modifier: Modifier = Modifier
 ) {
 
-    // One navigation controller manages the screen history.
+    // One controller owns the app's navigation history.
     val navController = rememberNavController()
 
-    NavHost(
-        navController = navController,
-        startDestination = "landing",
-        modifier = modifier
-    ) {
+    // Preserve the current username during normal rotation.
+    var activeUsername by rememberSaveable {
+        mutableStateOf("")
+    }
 
-        // LANDING SCREEN
-        // Collects the nickname and starts the game.
-        composable("landing") {
-            LandingScreen(
-                navController = navController
-            )
-        }
+    // Observe the visible route for the selected tab.
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route.orEmpty()
 
-        // SETTINGS SCREEN
-        // Receives the current values and change callbacks.
-        composable("setting") {
+    val landscape = isLandscape()
 
-            SettingScreen(
-                navController = navController,
+    // Create username-aware navigation destinations.
+    val homeRoute = "home/${Uri.encode(activeUsername)}"
+    val gameRoute = "game/${Uri.encode(activeUsername)}"
 
-                themeMode = themeMode,
-                onThemeModeChange = onThemeModeChange,
+    /**
+     * Navigate between tabs.
+     *
+     * launchSingleTop avoids creating another copy
+     * when the player taps the selected destination.
+     *
+     * popUpTo Home keeps navigation organised and
+     * allows returning to the personalised dashboard.
+     */
+    val navigateToTab: (String) -> Unit = { destination ->
 
-                musicEnabled = musicEnabled,
-                onMusicEnabledChange = onMusicEnabledChange,
+        if (activeUsername.isNotBlank()) {
 
-                soundEffectsEnabled = soundEffectsEnabled,
-                onSoundEffectsEnabledChange =
-                    onSoundEffectsEnabledChange
-            )
-        }
+            navController.navigate(destination) {
+                launchSingleTop = true
+                restoreState = true
 
-        // GAME SCREEN
-        // The nickname is passed through the navigation route.
-        composable(
-            route = "game/{username}",
-            arguments = listOf(
-                navArgument("username") {
-                    type = NavType.StringType
+                popUpTo("home/{username}") {
+                    saveState = true
+                    inclusive = false
                 }
-            )
-        ) { backStackEntry ->
-
-            val username = backStackEntry.arguments
-                ?.getString("username")
-                .orEmpty()
-
-            GameScreen(
-                currentContext = currentContext,
-                navController = navController,
-                username = username
-            )
+            }
         }
+    }
 
-        // SCORE HISTORY
-        // We'll connect completed sessions to Room later.
-        composable("score") {
-            ScoreScreen(
-                navController = navController
-            )
+    /**
+     * Keep the bottom bar on the main app screens.
+     *
+     * The initial Welcome screen stays separate.
+     * The temporary database test route stays separate too.
+     */
+    val showBottomBar =
+        activeUsername.isNotBlank() &&
+                (
+                        currentRoute.startsWith("home/") ||
+                                currentRoute.startsWith("game/") ||
+                                currentRoute == "score" ||
+                                currentRoute == "setting"
+                        )
+
+    val selectedDestination = when {
+        currentRoute.startsWith("home/") -> "home"
+        currentRoute.startsWith("game/") -> "game"
+        currentRoute == "score" -> "score"
+        currentRoute == "setting" -> "setting"
+        else -> ""
+    }
+
+    /**
+     * Outer Scaffold owns the shared bottom navigation.
+     *
+     * Each destination continues to manage its own
+     * content, including gameplay and Settings.
+     */
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+
+            if (showBottomBar) {
+
+                AppBottomBar(
+                    selectedDestination = selectedDestination,
+                    landscape = landscape,
+                    onHome = {
+                        navigateToTab(homeRoute)
+                    },
+                    onPlay = {
+                        navigateToTab(gameRoute)
+                    },
+                    onScores = {
+                        navigateToTab("score")
+                    },
+                    onSettings = {
+                        navigateToTab("setting")
+                    }
+                )
+            }
         }
+    ) { innerPadding ->
 
-        // TEMPORARY DATABASE TEST
-        // Keep this route until Room score saving is integrated.
-        composable("testDB") {
-            TestDBScreen(
-                currentContext = currentContext
-            )
+        NavHost(
+            navController = navController,
+            startDestination = "landing",
+            modifier = Modifier.padding(innerPadding)
+        ) {
+
+            // =====================================
+            // WELCOME / USERNAME SCREEN
+            // =====================================
+            composable("landing") {
+
+                LandingScreen(
+                    onStartAdventure = { enteredName ->
+
+                        // Store the validated player's name.
+                        activeUsername = enteredName
+
+                        // Open the personalised Home screen.
+                        navController.navigate(
+                            "home/${Uri.encode(enteredName)}"
+                        ) {
+                            launchSingleTop = true
+                        }
+                    },
+
+                    onSettings = {
+                        navController.navigate("setting")
+                    }
+                )
+            }
+
+            // =====================================
+            // PERSONALISED HOME SCREEN
+            // =====================================
+            composable(
+                route = "home/{username}",
+                arguments = listOf(
+                    navArgument("username") {
+                        type = NavType.StringType
+                    }
+                )
+            ) { entry ->
+
+                val username = entry.arguments
+                    ?.getString("username")
+                    .orEmpty()
+
+                // Restore username after navigation-state
+                // recreation where applicable.
+                LaunchedEffect(username) {
+                    if (username.isNotBlank()) {
+                        activeUsername = username
+                    }
+                }
+
+                HomeScreen(
+                    username = username,
+                    onPlay = {
+                        navigateToTab(gameRoute)
+                    },
+                    onScores = {
+                        navigateToTab("score")
+                    },
+                    onSettings = {
+                        navigateToTab("setting")
+                    }
+                )
+            }
+
+            // =====================================
+            // EXISTING GAMEPLAY
+            // =====================================
+            composable(
+                route = "game/{username}",
+                arguments = listOf(
+                    navArgument("username") {
+                        type = NavType.StringType
+                    }
+                )
+            ) { entry ->
+
+                val username = entry.arguments
+                    ?.getString("username")
+                    .orEmpty()
+
+                LaunchedEffect(username) {
+                    if (username.isNotBlank()) {
+                        activeUsername = username
+                    }
+                }
+
+                // Existing gameplay, question generation,
+                // scoring and Room saving remain unchanged.
+                GameScreen(
+                    currentContext = currentContext,
+                    navController = navController,
+                    username = username
+                )
+            }
+
+            // =====================================
+            // SCORE HISTORY
+            // =====================================
+            composable("score") {
+
+                ScoreScreen(
+                    navController = navController
+                )
+            }
+
+            // =====================================
+            // APPEARANCE / AUDIO / RESET SETTINGS
+            // =====================================
+            composable("setting") {
+
+                SettingScreen(
+                    navController = navController,
+
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+
+                    musicEnabled = musicEnabled,
+                    onMusicEnabledChange = onMusicEnabledChange,
+
+                    soundEffectsEnabled = soundEffectsEnabled,
+                    onSoundEffectsEnabledChange =
+                        onSoundEffectsEnabledChange
+                )
+            }
+
+            // =====================================
+            // TEMPORARY ROOM TEST SCREEN
+            // =====================================
+            composable("testDB") {
+
+                TestDBScreen(
+                    currentContext = currentContext
+                )
+            }
         }
     }
 }
 
 /**
- * Temporary Room testing screen.
+ * Existing temporary Room test screen.
  *
- * Allows us to confirm the existing database still works.
- * This is separate from the new appearance/audio settings.
+ * We keep it available while final testing
+ * and database verification are ongoing.
  */
 @Composable
 fun TestDBScreen(
@@ -282,8 +416,8 @@ fun TestDBScreen(
     modifier: Modifier = Modifier
 ) {
 
-    // Open the existing Room database once per context.
-    val db = remember(currentContext) {
+    // Connect to the existing Room database.
+    val database = remember(currentContext) {
 
         Room.databaseBuilder(
             currentContext.applicationContext,
@@ -292,24 +426,21 @@ fun TestDBScreen(
         ).build()
     }
 
-    // Supply the DAO to our existing AppViewModel.
-    val factory = remember(db) {
-        AppViewModelFactory(
-            db.appDao()
-        )
+    // Create the database-testing ViewModel.
+    val factory = remember(database) {
+        AppViewModelFactory(database.appDao())
     }
 
     val appViewModel: AppViewModel = viewModel(
         factory = factory
     )
 
-    // Observe database rows with lifecycle awareness.
+    // Observe all saved records.
     val users by appViewModel.users
         .collectAsStateWithLifecycle(
             initialValue = emptyList()
         )
 
-    // Temporary username input for manual database testing.
     var name by remember {
         mutableStateOf("")
     }
@@ -322,18 +453,12 @@ fun TestDBScreen(
 
         OutlinedTextField(
             value = name,
-            onValueChange = {
-                name = it
-            },
-            label = {
-                Text("Username")
-            },
+            onValueChange = { name = it },
+            label = { Text("Username") },
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(
-            modifier = Modifier.height(8.dp)
-        )
+        Spacer(Modifier.height(8.dp))
 
         Row {
 
@@ -346,9 +471,7 @@ fun TestDBScreen(
                 Text("Add User")
             }
 
-            Spacer(
-                modifier = Modifier.width(8.dp)
-            )
+            Spacer(Modifier.width(8.dp))
 
             Button(
                 onClick = {
@@ -359,13 +482,9 @@ fun TestDBScreen(
             }
         }
 
-        Spacer(
-            modifier = Modifier.height(16.dp)
-        )
+        Spacer(Modifier.height(16.dp))
 
-        // Show each record retrieved from Room.
         LazyColumn {
-
             items(users) { user ->
 
                 Text(
