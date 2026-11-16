@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
@@ -33,18 +34,19 @@ import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.ui.components.AdventureButton
 
 /**
- * Displays an image-based maths puzzle.
+ * Image-based maths puzzle component.
  *
- * Portrait:
+ * PORTRAIT:
  * - Large instruction heading.
- * - Large puzzle image.
- * - Answer field below the image.
+ * - Image underneath the heading.
+ * - Answer field and Submit button below.
  *
- * Landscape:
- * - Puzzle image on the left.
- * - Instruction and answer controls on the right.
+ * LANDSCAPE:
+ * - Image on the left.
+ * - Answer controls on the right.
  *
- * The answer is controlled by ImagePuzzleViewModel.
+ * The answer remains stored in ImagePuzzleViewModel
+ * so it does not disappear during device rotation.
  */
 @Composable
 fun ImagePuzzleCard(
@@ -58,69 +60,102 @@ fun ImagePuzzleCard(
     compact: Boolean = false
 ) {
 
-    // Access the app's bundled puzzle images.
+    // Obtain the current Android context to read assets.
     val context = LocalContext.current
 
     /**
-     * Load the image from the Android assets directory.
+     * Load the PNG puzzle from the assets folder.
      *
-     * remember avoids decoding the same image again
-     * on every timer update or other recomposition.
+     * remember avoids decoding the image repeatedly
+     * when the timer or game state updates.
      *
-     * imagePath must be the relative asset path
-     * supplied by PuzzleAssetRepository.
+     * The path is provided by PuzzleAssetRepository.
      */
     val imageBitmap = remember(context, imagePath) {
+
         try {
-            context.assets.open(imagePath).use { stream ->
-                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+
+            context.assets.open(imagePath).use { inputStream ->
+
+                BitmapFactory.decodeStream(inputStream)
+                    ?.asImageBitmap()
             }
+
         } catch (exception: Exception) {
+
+            // Show an error message instead of crashing
+            // when an asset cannot be loaded.
             null
         }
     }
 
     if (compact) {
 
-        // LANDSCAPE: image and controls share the screen width.
+        // =========================================
+        // LANDSCAPE LAYOUT
+        // =========================================
+
         Row(
             modifier = modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
 
+            /**
+             * IMAGE SECTION
+             *
+             * Give more space to the illustration.
+             *
+             * weight(2.4f) makes the image area wider
+             * than the input controls.
+             *
+             * ContentScale.Fit keeps the complete
+             * mathematical image visible.
+             */
             Box(
                 modifier = Modifier
-                    .weight(1.4f)
-                    .height(190.dp),
+                    .weight(2.4f)
+                    .height(205.dp),
                 contentAlignment = Alignment.Center
             ) {
 
                 if (imageBitmap != null) {
+
                     Image(
                         bitmap = imageBitmap,
                         contentDescription = "Visual maths puzzle",
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
                     )
+
                 } else {
+
                     Text(
                         text = "Puzzle image unavailable",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
 
+            /**
+             * ANSWER SECTION
+             *
+             * The controls occupy the remaining width.
+             *
+             * The Submit button disappears once answered,
+             * leaving more room for feedback and Next Question.
+             */
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1.1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
 
                 Text(
                     text = "Find the missing number",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
@@ -131,15 +166,18 @@ fun ImagePuzzleCard(
                     feedback = feedback,
                     answerSubmitted = answerSubmitted,
                     imageAvailable = imageBitmap != null,
-                    onAnswerSubmitted = onAnswerSubmitted,
-                    compact = true
+                    compact = true,
+                    onAnswerSubmitted = onAnswerSubmitted
                 )
             }
         }
 
     } else {
 
-        // PORTRAIT: image above the answer controls.
+        // =========================================
+        // PORTRAIT LAYOUT
+        // =========================================
+
         Column(
             modifier = modifier
                 .fillMaxWidth()
@@ -148,6 +186,7 @@ fun ImagePuzzleCard(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
+            // Main instruction heading.
             Text(
                 text = "Find the missing number",
                 style = MaterialTheme.typography.titleLarge,
@@ -155,6 +194,12 @@ fun ImagePuzzleCard(
                 textAlign = TextAlign.Center
             )
 
+            /**
+             * Display the complete image at a larger size.
+             *
+             * ContentScale.Fit prevents cropping important
+             * mathematical information.
+             */
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -163,13 +208,16 @@ fun ImagePuzzleCard(
             ) {
 
                 if (imageBitmap != null) {
+
                     Image(
                         bitmap = imageBitmap,
                         contentDescription = "Visual maths puzzle",
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit
                     )
+
                 } else {
+
                     Text(
                         text = "Puzzle image unavailable",
                         style = MaterialTheme.typography.bodyMedium,
@@ -178,24 +226,27 @@ fun ImagePuzzleCard(
                 }
             }
 
+            // Answer input, Submit button and feedback.
             ImageAnswerControls(
                 answerText = answerText,
                 onAnswerChange = onAnswerChange,
                 feedback = feedback,
                 answerSubmitted = answerSubmitted,
                 imageAvailable = imageBitmap != null,
-                onAnswerSubmitted = onAnswerSubmitted,
-                compact = false
+                compact = false,
+                onAnswerSubmitted = onAnswerSubmitted
             )
         }
     }
 }
 
 /**
- * Shared answer controls used in both orientations.
+ * Shared answer controls for image-based puzzles.
  *
- * The field does NOT create its own answer state.
- * Every change is passed to ImagePuzzleViewModel.
+ * Both portrait and landscape use this component.
+ *
+ * No answer state is created here.
+ * Input changes are passed to ImagePuzzleViewModel.
  */
 @Composable
 private fun ImageAnswerControls(
@@ -204,24 +255,30 @@ private fun ImageAnswerControls(
     feedback: String?,
     answerSubmitted: Boolean,
     imageAvailable: Boolean,
-    onAnswerSubmitted: () -> Unit,
-    compact: Boolean
+    compact: Boolean,
+    onAnswerSubmitted: () -> Unit
 ) {
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
 
-        // Material 3 input respects the selected light/dark theme.
+        /**
+         * Numeric answer field.
+         *
+         * The player can type only while the
+         * current question is unanswered.
+         */
         OutlinedTextField(
             value = answerText,
             onValueChange = onAnswerChange,
             label = {
+
                 Text(
                     text = "Your answer",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodySmall
                 )
             },
             textStyle = MaterialTheme.typography.bodyLarge,
@@ -233,23 +290,36 @@ private fun ImageAnswerControls(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Disable submission when the input is not a valid integer.
-        AdventureButton(
-            text = "Submit Answer",
-            compact = compact,
-            enabled = !answerSubmitted &&
-                    imageAvailable &&
-                    answerText.toIntOrNull() != null,
-            onClick = onAnswerSubmitted
-        )
+        /**
+         * Submit button.
+         *
+         * Enabled only when:
+         * - The image was loaded successfully.
+         * - The answer is a valid integer.
+         * - The player has not submitted yet.
+         *
+         * After submission, GameScreen provides
+         * the Next Question button instead.
+         */
+        if (!answerSubmitted) {
 
-        // Feedback is displayed after the answer is submitted.
+            AdventureButton(
+                text = "Submit Answer",
+                compact = compact,
+                enabled = imageAvailable &&
+                        answerText.toIntOrNull() != null,
+                onClick = onAnswerSubmitted
+            )
+        }
+
+        // Show positive or negative answer feedback.
         if (feedback != null) {
+
             Text(
                 text = feedback,
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
             )
         }
     }
