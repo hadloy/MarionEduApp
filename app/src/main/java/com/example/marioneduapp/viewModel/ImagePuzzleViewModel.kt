@@ -1,12 +1,15 @@
-
 package com.example.marioneduapp.viewModel
 
 import android.os.SystemClock
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+
 import com.example.marioneduapp.data.model.Puzzle
+import com.example.marioneduapp.data.repository.AnswerOptionsGenerator
 import com.example.marioneduapp.data.repository.GameResultRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,9 +18,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Represents everything the Game screen needs to display.
+ * Everything the Game screen needs to display.
  *
- * Compose observes this state and redraws whenever it changes.
+ * The ViewModel owns the state, and Jetpack Compose
+ * observes it through StateFlow.
+ *
+ * NEW FOR MULTIPLE CHOICE:
+ * selectedOption stores the answer chosen by the player.
+ *
+ * We temporarily keep answerText because the existing
+ * puzzle cards still use typed answers.
  */
 data class ImagePuzzleUiState(
     val selectedLevel: Int? = null,
@@ -26,8 +36,11 @@ data class ImagePuzzleUiState(
     val totalQuestions: Int = 0,
     val score: Int = 0,
 
-    // Shared input state: preserved across normal screen rotation.
+    // Existing typed-answer state.
     val answerText: String = "",
+
+    // NEW: selected multiple-choice answer.
+    val selectedOption: Int? = null,
 
     val feedback: String? = null,
     val answerSubmitted: Boolean = false,
@@ -37,17 +50,25 @@ data class ImagePuzzleUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
 
-    // New Room saving indicators for the Results screen.
+    // Existing Room result-saving state.
     val isSavingResult: Boolean = false,
     val resultSaved: Boolean = false,
     val resultSaveError: String? = null
 )
 
 /**
- * Manages gameplay and saves completed sessions.
+ * Main ViewModel for Maths Adventure gameplay.
  *
- * This ViewModel survives normal Activity recreation, such as
- * rotating between portrait and landscape.
+ * Responsibilities:
+ * - Generate and manage game sessions.
+ * - Store the selected difficulty and question.
+ * - Provide four answer choices per puzzle.
+ * - Track the selected answer.
+ * - Validate answers and calculate scores.
+ * - Manage the elapsed-time counter.
+ * - Save completed results using Room.
+ *
+ * The ViewModel survives normal screen rotation.
  */
 class ImagePuzzleViewModel(
     private val repository: PuzzleSessionRepository,
@@ -55,44 +76,61 @@ class ImagePuzzleViewModel(
     private val username: String
 ) : ViewModel() {
 
-    // The current round's questions.
+    /**
+     * Generate four multiple-choice options.
+     *
+     * This is the class created in Stage 1.
+     */
+    private val answerOptionsGenerator = AnswerOptionsGenerator()
+
+    // Questions belonging to the current round.
     private var puzzles: List<Puzzle> = emptyList()
 
-    // Internal mutable state; only the ViewModel modifies it.
-    private val _uiState = MutableStateFlow(ImagePuzzleUiState())
+    // Private mutable state.
+    private val _uiState = MutableStateFlow(
+        ImagePuzzleUiState()
+    )
 
-    // Read-only state observed by Compose.
+    // Public read-only state observed by Compose.
     val uiState = _uiState.asStateFlow()
 
-    // Timer bookkeeping.
+    // Timer and loading coroutine references.
     private var startTime = 0L
     private var timerJob: Job? = null
     private var loadingJob: Job? = null
 
     /**
-     * Tracks which round has already triggered a database save.
-     *
-     * This prevents duplicate inserts during recomposition,
-     * repeated taps on "See Results", and normal rotation.
+     * Prevent requesting a Room insert more than once
+     * for the same completed round.
      */
     private var saveRequestedForRound: Int? = null
 
     /**
-     * Start a fresh session at the selected difficulty.
+     * Start a new game at a particular difficulty.
+     *
+     * Each new session receives:
+     * - Fresh questions.
+     * - Four options for each question.
+     * - Score of zero.
+     * - No selected answer.
+     * - A fresh timer.
      */
     fun startLevel(level: Int) {
 
+        // Only three difficulty levels are supported.
         if (level !in 1..3) return
 
         // Stop work belonging to the previous session.
         timerJob?.cancel()
         loadingJob?.cancel()
 
+        // Increment the round identifier.
         val nextRound = _uiState.value.roundNumber + 1
 
+        // Clear previous questions.
         puzzles = emptyList()
 
-        // Reset the session UI, including the answer and save status.
+        // Display loading state.
         _uiState.value = ImagePuzzleUiState(
             selectedLevel = level,
             roundNumber = nextRound,
@@ -100,52 +138,154 @@ class ImagePuzzleViewModel(
         )
 
         loadingJob = viewModelScope.launch {
+
             try {
 
-                // Generate/load the questions for this round.
-                val newPuzzles = repository.createSession(level)
-
-                puzzles = newPuzzles
-
-                // Display the first question only after loading.
-                _uiState.value = ImagePuzzleUiState(
-                    selectedLevel = level,
-                    selectedPuzzle = newPuzzles.firstOrNull(),
-                    questionNumber = if (newPuzzles.isEmpty()) 0 else 1,
-                    totalQuestions = newPuzzles.size,
-                    roundNumber = nextRound,
-                    isLoading = false,
-                    isComplete = newPuzzles.isEmpty()
+                // Generate the original 10-question session.
+                val generatedPuzzles = repository.createSession(
+                    level
                 )
 
-                // Start counting only when a real session is ready.
-                startTimer()
+                /**
+                 * NEW: Attach four answer choices to each puzzle.
+                 *
+                 * Puzzle is a data class, so copy() lets us
+                 * preserve the original puzzle while adding
+                 * its four shuffled options.
+                 *
+                 * This works with IMAGE, PYRAMID and
+                 * CALCULATION puzzles.
+                 */
+                val puzzlesWithOptions = generatedPuzzles.map {
+                        puzzle ->
+
+                    puzzle.copy(
+                        options = answerOptionsGenerator.generate(
+                            correctAnswer = puzzle.correctAnswer,
+                            level = level
+                        )
+                    )
+                }
+
+                // Keep the prepared questions for this round.
+                puzzles = puzzlesWithOptions
+
+                // Display the first question.
+                _uiState.value = ImagePuzzleUiState(
+                    selectedLevel = level,
+                    selectedPuzzle = puzzlesWithOptions.firstOrNull(),
+                    questionNumber = if (
+                        puzzlesWithOptions.isEmpty()
+                    ) {
+                        0
+                    } else {
+                        1
+                    },
+                    totalQuestions = puzzlesWithOptions.size,
+                    roundNumber = nextRound,
+                    isLoading = false,
+                    isComplete = puzzlesWithOptions.isEmpty(),
+
+                    // No answer is selected initially.
+                    selectedOption = null
+                )
+
+                // Start the timer only if questions exist.
+                if (puzzlesWithOptions.isNotEmpty()) {
+                    startTimer()
+                }
 
             } catch (exception: CancellationException) {
-                // Coroutine cancellation must not be treated as an error.
+
+                // Cancellation is expected when changing levels.
                 throw exception
 
             } catch (exception: Exception) {
+
+                // Display an error instead of crashing.
                 _uiState.value = ImagePuzzleUiState(
                     selectedLevel = level,
                     roundNumber = nextRound,
+                    isLoading = false,
                     errorMessage = "Unable to start the game."
                 )
             }
         }
     }
 
+    // ==================================================
+    // MULTIPLE-CHOICE ANSWER SELECTION
+    // ==================================================
+
+    /**
+     * NEW: Select one of the four available answers.
+     *
+     * The chosen value is stored in the ViewModel,
+     * not in an individual Compose button.
+     *
+     * Because the ViewModel survives rotation,
+     * the selected choice remains selected.
+     */
+    fun selectOption(option: Int) {
+
+        val state = _uiState.value
+
+        // Do not allow changes outside active gameplay.
+        if (
+            state.isLoading ||
+            state.isComplete ||
+            state.answerSubmitted
+        ) return
+
+        val puzzle = state.selectedPuzzle ?: return
+
+        /**
+         * Only accept values that belong to the current
+         * question's four generated options.
+         *
+         * This prevents invalid selections.
+         */
+        if (option !in puzzle.options) return
+
+        // Save the selected choice.
+        _uiState.value = state.copy(
+            selectedOption = option
+        )
+    }
+
+    /**
+     * NEW: Submit the currently selected choice.
+     *
+     * If nothing has been selected, do nothing.
+     *
+     * The existing submitAnswer() function performs
+     * validation and scoring for both answer modes.
+     */
+    fun submitSelectedOption() {
+
+        val selected = _uiState.value.selectedOption
+            ?: return
+
+        submitAnswer(selected)
+    }
+
+    // ==================================================
+    // EXISTING TYPED-ANSWER SUPPORT
+    // ==================================================
+
     /**
      * Update the typed answer.
      *
-     * All three puzzle cards use this shared value.
-     * Neither portrait nor landscape creates its own answer.
+     * We keep this function temporarily because the
+     * existing puzzle cards still call it.
+     *
+     * During Stage 3, the multiple-choice interface
+     * will replace the old answer input controls.
      */
     fun updateAnswer(value: String) {
 
         val state = _uiState.value
 
-        // Answers can only be edited during an active question.
         if (
             state.isLoading ||
             state.isComplete ||
@@ -153,7 +293,7 @@ class ImagePuzzleViewModel(
             state.selectedPuzzle == null
         ) return
 
-        // Allow an optional negative sign and up to eight digits.
+        // Allow an optional minus sign and numeric digits.
         if (
             value.length <= 9 &&
             value.matches(Regex("""-?\d*"""))
@@ -165,25 +305,39 @@ class ImagePuzzleViewModel(
     }
 
     /**
-     * Convert the input text to a number before validation.
+     * Submit the existing typed answer.
+     *
+     * This preserves the current working interface
+     * until the multiple-choice UI is ready.
      */
     fun submitCurrentAnswer() {
 
-        val answer = _uiState.value.answerText.toIntOrNull()
+        val answer = _uiState.value.answerText
+            .toIntOrNull()
             ?: return
 
         submitAnswer(answer)
     }
 
+    // ==================================================
+    // ANSWER VALIDATION AND SCORING
+    // ==================================================
+
     /**
-     * Validate the answer and award at most one point.
+     * Validate a submitted answer.
+     *
+     * Both typed input and multiple-choice selections
+     * use this same function.
+     *
+     * A correct answer awards one point.
+     * The same question cannot be scored twice.
      */
     fun submitAnswer(answer: Int) {
 
         val state = _uiState.value
         val puzzle = state.selectedPuzzle ?: return
 
-        // Prevent multiple submissions for the same question.
+        // Prevent repeated submissions.
         if (
             state.isLoading ||
             state.answerSubmitted ||
@@ -192,61 +346,94 @@ class ImagePuzzleViewModel(
 
         val correct = answer == puzzle.correctAnswer
 
+        // Update the player's score and feedback.
         _uiState.value = state.copy(
             score = state.score + if (correct) 1 else 0,
+
             feedback = if (correct) {
                 "Correct! +1 point"
             } else {
                 "Not quite. The answer was ${puzzle.correctAnswer}."
             },
+
             answerSubmitted = true
         )
     }
 
+    // ==================================================
+    // QUESTION PROGRESSION
+    // ==================================================
+
     /**
-     * Move to the next question or finish the round.
+     * Move to the next question.
+     *
+     * Called after the player submits an answer.
+     *
+     * If the player has finished the final question,
+     * the round ends and the result is saved to Room.
      */
     fun nextPuzzle() {
 
         val state = _uiState.value
 
-        // Only advance after the current answer has been submitted.
+        // Do not advance before an answer is submitted.
         if (
             !state.answerSubmitted ||
             state.isComplete ||
             state.isLoading
         ) return
 
-        // questionNumber is 1-based; list indexes are 0-based.
+        /**
+         * questionNumber is 1-based:
+         * Question 1 has index 0.
+         *
+         * Therefore, questionNumber is already the
+         * index of the next question.
+         */
         val nextIndex = state.questionNumber
 
         if (nextIndex >= puzzles.size) {
 
-            // All questions are completed.
+            // ==========================================
+            // FINISH THE ROUND
+            // ==========================================
+
             val finalSeconds = (
                     SystemClock.elapsedRealtime() - startTime
                     ) / 1000
 
+            // Stop the timer.
             timerJob?.cancel()
 
-            // Publish the final score and stop showing the puzzle.
+            // Display the final result.
             _uiState.value = state.copy(
                 selectedPuzzle = null,
                 isComplete = true,
                 elapsedSeconds = finalSeconds,
-                answerText = ""
+
+                // Clear input and selection.
+                answerText = "",
+                selectedOption = null
             )
 
-            // Save from the ViewModel, not from the Composable.
+            // Save the completed score.
             saveCompletedRound()
 
         } else {
 
-            // Show the next question with a clear input field.
+            // ==========================================
+            // NEXT QUESTION
+            // ==========================================
+
             _uiState.value = state.copy(
                 selectedPuzzle = puzzles[nextIndex],
                 questionNumber = nextIndex + 1,
+
+                // Clear both answer modes.
                 answerText = "",
+                selectedOption = null,
+
+                // Reset feedback and submission state.
                 feedback = null,
                 answerSubmitted = false
             )
@@ -254,83 +441,7 @@ class ImagePuzzleViewModel(
     }
 
     /**
-     * Save the finished game in Room.
-     *
-     * This method is called only when a real round ends.
-     * The save guard prevents duplicate requests for that round.
-     */
-    private fun saveCompletedRound() {
-
-        val state = _uiState.value
-
-        // Never save unfinished or empty sessions.
-        if (
-            !state.isComplete ||
-            state.totalQuestions == 0 ||
-            state.selectedLevel == null ||
-            username.isBlank()
-        ) return
-
-        // Do not insert the same round again.
-        if (saveRequestedForRound == state.roundNumber) return
-
-        // Mark the round BEFORE starting the coroutine.
-        saveRequestedForRound = state.roundNumber
-
-        // Capture the completed result so later UI changes
-        // cannot alter the record being inserted.
-        val roundToSave = state.roundNumber
-        val levelToSave = state.selectedLevel
-        val scoreToSave = state.score
-        val durationToSave = state.elapsedSeconds
-
-        _uiState.value = state.copy(
-            isSavingResult = true,
-            resultSaved = false,
-            resultSaveError = null
-        )
-
-        viewModelScope.launch {
-            try {
-
-                // Insert one record through our Room repository.
-                gameResultRepository.saveResult(
-                    username = username,
-                    level = levelToSave,
-                    score = scoreToSave,
-                    durationSeconds = durationToSave
-                )
-
-                // Only update the displayed status if the player
-                // is still viewing the same completed round.
-                if (_uiState.value.roundNumber == roundToSave) {
-                    _uiState.value = _uiState.value.copy(
-                        isSavingResult = false,
-                        resultSaved = true,
-                        resultSaveError = null
-                    )
-                }
-
-            } catch (exception: CancellationException) {
-                throw exception
-
-            } catch (exception: Exception) {
-
-                // Report an insert failure rather than showing
-                // a misleading "saved" message.
-                if (_uiState.value.roundNumber == roundToSave) {
-                    _uiState.value = _uiState.value.copy(
-                        isSavingResult = false,
-                        resultSaved = false,
-                        resultSaveError = "Could not save this result."
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * Replay the same difficulty with a new question session.
+     * Play another round of the current difficulty.
      */
     fun restartRound() {
 
@@ -341,6 +452,8 @@ class ImagePuzzleViewModel(
 
     /**
      * Return to difficulty selection.
+     *
+     * Cancel active work and clear the current game.
      */
     fun changeLevel() {
 
@@ -354,11 +467,108 @@ class ImagePuzzleViewModel(
         )
     }
 
+    // ==================================================
+    // ROOM RESULT PERSISTENCE
+    // ==================================================
+
+    /**
+     * Save a completed game to Room.
+     *
+     * The save begins from the ViewModel,
+     * not from a Composable.
+     *
+     * This prevents recomposition and normal rotation
+     * from triggering duplicate inserts.
+     */
+    private fun saveCompletedRound() {
+
+        val state = _uiState.value
+
+        // Reject invalid or unfinished sessions.
+        if (
+            !state.isComplete ||
+            state.totalQuestions == 0 ||
+            state.selectedLevel == null ||
+            username.isBlank()
+        ) return
+
+        // Prevent requesting the same save twice.
+        if (saveRequestedForRound == state.roundNumber) {
+            return
+        }
+
+        // Mark this round before starting the coroutine.
+        saveRequestedForRound = state.roundNumber
+
+        // Capture the final values.
+        val roundToSave = state.roundNumber
+        val levelToSave = state.selectedLevel
+        val scoreToSave = state.score
+        val durationToSave = state.elapsedSeconds
+
+        // Show the saving status.
+        _uiState.value = state.copy(
+            isSavingResult = true,
+            resultSaved = false,
+            resultSaveError = null
+        )
+
+        viewModelScope.launch {
+
+            try {
+
+                // Save the result through the repository.
+                gameResultRepository.saveResult(
+                    username = username,
+                    level = levelToSave,
+                    score = scoreToSave,
+                    durationSeconds = durationToSave
+                )
+
+                // Only update the same completed round.
+                if (
+                    _uiState.value.roundNumber == roundToSave
+                ) {
+                    _uiState.value = _uiState.value.copy(
+                        isSavingResult = false,
+                        resultSaved = true,
+                        resultSaveError = null
+                    )
+                }
+
+            } catch (exception: CancellationException) {
+                throw exception
+
+            } catch (exception: Exception) {
+
+                // Report a save failure.
+                if (
+                    _uiState.value.roundNumber == roundToSave
+                ) {
+                    _uiState.value = _uiState.value.copy(
+                        isSavingResult = false,
+                        resultSaved = false,
+                        resultSaveError =
+                            "Could not save this result."
+                    )
+                }
+            }
+        }
+    }
+
+    // ==================================================
+    // GAME TIMER
+    // ==================================================
+
     /**
      * Start the elapsed-time counter.
      *
-     * SystemClock.elapsedRealtime() provides a monotonic clock
-     * that does not change when the device's wall time changes.
+     * SystemClock.elapsedRealtime() measures elapsed
+     * device time independently of the wall clock.
+     *
+     * The timer continues across normal rotation.
+     *
+     * Pause/Resume will be implemented in a later stage.
      */
     private fun startTimer() {
 
@@ -366,6 +576,7 @@ class ImagePuzzleViewModel(
 
         if (_uiState.value.isComplete) return
 
+        // Record when this game session began.
         startTime = SystemClock.elapsedRealtime()
 
         timerJob = viewModelScope.launch {
