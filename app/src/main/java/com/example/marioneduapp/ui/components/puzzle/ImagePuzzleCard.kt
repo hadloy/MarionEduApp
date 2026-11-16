@@ -1,8 +1,8 @@
-
 package com.example.marioneduapp.ui.components.puzzle
 
 import android.graphics.BitmapFactory
 
+// Compose layouts and image display.
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,13 +14,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 
+// Material 3 components.
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 
+// Compose state and UI utilities.
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
@@ -34,19 +35,22 @@ import androidx.compose.ui.unit.dp
 import com.example.marioneduapp.ui.components.AdventureButton
 
 /**
- * Image-based maths puzzle component.
+ * Displays an image-based maths puzzle.
+ *
+ * The layout now accounts for the application's bottom
+ * navigation bar, which reduces the available game height.
  *
  * PORTRAIT:
- * - Large instruction heading.
- * - Image underneath the heading.
- * - Answer field and Submit button below.
+ * - Instruction above the image.
+ * - Image above answer controls.
  *
  * LANDSCAPE:
  * - Image on the left.
- * - Answer controls on the right.
+ * - Instructions and answer controls on the right.
  *
- * The answer remains stored in ImagePuzzleViewModel
- * so it does not disappear during device rotation.
+ * Important:
+ * The current answer is stored in ImagePuzzleViewModel.
+ * This component does not create its own answer state.
  */
 @Composable
 fun ImagePuzzleCard(
@@ -60,40 +64,31 @@ fun ImagePuzzleCard(
     compact: Boolean = false
 ) {
 
-    // Obtain the current Android context to read assets.
+    // Obtain access to Android's bundled assets.
     val context = LocalContext.current
 
     /**
-     * Load the PNG puzzle from the assets folder.
+     * Load the puzzle image from the assets folder.
      *
-     * remember avoids decoding the image repeatedly
-     * when the timer or game state updates.
-     *
-     * The path is provided by PuzzleAssetRepository.
+     * remember prevents repeated image decoding
+     * whenever the timer or score updates.
      */
     val imageBitmap = remember(context, imagePath) {
-
         try {
-
-            context.assets.open(imagePath).use { inputStream ->
-
-                BitmapFactory.decodeStream(inputStream)
+            context.assets.open(imagePath).use { stream ->
+                BitmapFactory.decodeStream(stream)
                     ?.asImageBitmap()
             }
-
         } catch (exception: Exception) {
-
-            // Show an error message instead of crashing
-            // when an asset cannot be loaded.
             null
         }
     }
 
     if (compact) {
 
-        // =========================================
-        // LANDSCAPE LAYOUT
-        // =========================================
+        // ==========================================
+        // LANDSCAPE IMAGE PUZZLE
+        // ==========================================
 
         Row(
             modifier = modifier.fillMaxWidth(),
@@ -102,20 +97,19 @@ fun ImagePuzzleCard(
         ) {
 
             /**
-             * IMAGE SECTION
+             * IMAGE AREA
              *
-             * Give more space to the illustration.
+             * We previously reserved 205dp in height.
+             * That became too tall after adding navigation.
              *
-             * weight(2.4f) makes the image area wider
-             * than the input controls.
-             *
-             * ContentScale.Fit keeps the complete
-             * mathematical image visible.
+             * The new height is 150dp, allowing room
+             * for an always-visible Next Question button
+             * provided by GameScreen.
              */
             Box(
                 modifier = Modifier
-                    .weight(2.4f)
-                    .height(205.dp),
+                    .weight(2f)
+                    .height(150.dp),
                 contentAlignment = Alignment.Center
             ) {
 
@@ -140,17 +134,15 @@ fun ImagePuzzleCard(
             }
 
             /**
-             * ANSWER SECTION
+             * ANSWER CONTROLS
              *
-             * The controls occupy the remaining width.
-             *
-             * The Submit button disappears once answered,
-             * leaving more room for feedback and Next Question.
+             * These remain beside the illustration,
+             * reducing the total vertical height.
              */
             Column(
-                modifier = Modifier.weight(1.1f),
+                modifier = Modifier.weight(1.2f),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
 
                 Text(
@@ -174,19 +166,19 @@ fun ImagePuzzleCard(
 
     } else {
 
-        // =========================================
-        // PORTRAIT LAYOUT
-        // =========================================
+        // ==========================================
+        // PORTRAIT IMAGE PUZZLE
+        // ==========================================
 
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .widthIn(max = 520.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
 
-            // Main instruction heading.
+            // Keep the instruction large and readable.
             Text(
                 text = "Find the missing number",
                 style = MaterialTheme.typography.titleLarge,
@@ -195,15 +187,18 @@ fun ImagePuzzleCard(
             )
 
             /**
-             * Display the complete image at a larger size.
+             * IMAGE AREA
              *
-             * ContentScale.Fit prevents cropping important
-             * mathematical information.
+             * The previous 280dp container left too
+             * little space for input and navigation.
+             *
+             * 190dp is a starting point for smaller phones.
+             * ContentScale.Fit prevents image cropping.
              */
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(280.dp),
+                    .height(190.dp),
                 contentAlignment = Alignment.Center
             ) {
 
@@ -226,7 +221,6 @@ fun ImagePuzzleCard(
                 }
             }
 
-            // Answer input, Submit button and feedback.
             ImageAnswerControls(
                 answerText = answerText,
                 onAnswerChange = onAnswerChange,
@@ -241,12 +235,10 @@ fun ImagePuzzleCard(
 }
 
 /**
- * Shared answer controls for image-based puzzles.
+ * Shared answer input, Submit button and feedback.
  *
- * Both portrait and landscape use this component.
- *
- * No answer state is created here.
- * Input changes are passed to ImagePuzzleViewModel.
+ * The ViewModel owns answerText.
+ * onAnswerChange sends every new value to that ViewModel.
  */
 @Composable
 private fun ImageAnswerControls(
@@ -262,20 +254,14 @@ private fun ImageAnswerControls(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
 
-        /**
-         * Numeric answer field.
-         *
-         * The player can type only while the
-         * current question is unanswered.
-         */
+        // Display a numeric answer field.
         OutlinedTextField(
             value = answerText,
             onValueChange = onAnswerChange,
             label = {
-
                 Text(
                     text = "Your answer",
                     style = MaterialTheme.typography.bodySmall
@@ -291,15 +277,11 @@ private fun ImageAnswerControls(
         )
 
         /**
-         * Submit button.
+         * Show Submit only before validation.
          *
-         * Enabled only when:
-         * - The image was loaded successfully.
-         * - The answer is a valid integer.
-         * - The player has not submitted yet.
-         *
-         * After submission, GameScreen provides
-         * the Next Question button instead.
+         * Once answered, GameScreen displays its
+         * dedicated Next Question button outside
+         * the scrollable question area.
          */
         if (!answerSubmitted) {
 
@@ -312,7 +294,7 @@ private fun ImageAnswerControls(
             )
         }
 
-        // Show positive or negative answer feedback.
+        // Display correct/incorrect feedback.
         if (feedback != null) {
 
             Text(
