@@ -331,16 +331,8 @@ fun AppNav(
                 }
 
                 HomeScreen(
-                    username = username,
-                    onPlay = {
-                        navigateToTab(gameRoute)
-                    },
-                    onScores = {
-                        navigateToTab("score")
-                    },
-                    onSettings = {
-                        navigateToTab("setting")
-                    }
+                    navController = navController,
+                    username = username
                 )
             }
 
