@@ -1,11 +1,12 @@
+
 package com.example.marioneduapp.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -13,22 +14,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/**
- * Paused-game menu with Resume, Restart and Exit.
- */
 @Composable
 fun GamePauseOverlay(
     formattedTime: String,
@@ -37,35 +33,28 @@ fun GamePauseOverlay(
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val landscape = isLandscape()
 
-    // Track confirmation dialogs during rotation.
-    var showRestartConfirmation by rememberSaveable {
+    var confirmRestart by rememberSaveable {
         mutableStateOf(false)
     }
 
-    var showExitConfirmation by rememberSaveable {
+    var confirmExit by rememberSaveable {
         mutableStateOf(false)
     }
 
-    // Ask before discarding the round to restart.
-    if (showRestartConfirmation) {
+    // Confirm before discarding the current round.
+    if (confirmRestart) {
         AlertDialog(
-            onDismissRequest = {
-                showRestartConfirmation = false
-            },
-            title = {
-                Text("Restart this level?")
-            },
+            onDismissRequest = { confirmRestart = false },
+            title = { Text("Restart this level?") },
             text = {
-                Text(
-                    "Your current score, answers and time " +
-                            "will be reset."
-                )
+                Text("Your score, answers and time will be reset.")
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showRestartConfirmation = false
+                        confirmRestart = false
                         onRestart()
                     }
                 ) {
@@ -74,9 +63,7 @@ fun GamePauseOverlay(
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        showRestartConfirmation = false
-                    }
+                    onClick = { confirmRestart = false }
                 ) {
                     Text("Cancel")
                 }
@@ -84,25 +71,21 @@ fun GamePauseOverlay(
         )
     }
 
-    // Ask before exiting an unfinished round.
-    if (showExitConfirmation) {
+    // Confirm before leaving without saving a result.
+    if (confirmExit) {
         AlertDialog(
-            onDismissRequest = {
-                showExitConfirmation = false
-            },
-            title = {
-                Text("Exit this game?")
-            },
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Exit this game?") },
             text = {
                 Text(
                     "Your unfinished round will be discarded. " +
-                            "Only completed rounds are saved."
+                            "Completed scores will remain saved."
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        showExitConfirmation = false
+                        confirmExit = false
                         onExit()
                     }
                 ) {
@@ -111,9 +94,7 @@ fun GamePauseOverlay(
             },
             dismissButton = {
                 TextButton(
-                    onClick = {
-                        showExitConfirmation = false
-                    }
+                    onClick = { confirmExit = false }
                 ) {
                     Text("Cancel")
                 }
@@ -121,65 +102,128 @@ fun GamePauseOverlay(
         )
     }
 
-    // Keep the menu compact enough for landscape.
     Card(
         modifier = modifier
-            .widthIn(max = 360.dp)
+            .widthIn(max = if (landscape) 550.dp else 360.dp)
             .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
         )
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Game Paused",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
 
-            Text(
-                text = "Your current progress is safe.",
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center
-            )
+        if (landscape) {
 
-            Text(
-                text = formattedTime,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            AdventureButton(
-                text = "Resume Game",
-                compact = true,
-                onClick = onResume
-            )
-
-            OutlinedButton(
-                onClick = {
-                    showRestartConfirmation = true
-                },
-                modifier = Modifier.fillMaxWidth()
+            // Landscape: information left, actions right.
+            Row(
+                modifier = Modifier.padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Restart Level")
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Game Paused",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = "Your progress is safe.",
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Text(
+                        text = formattedTime,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AdventureButton(
+                        text = "Resume Game",
+                        compact = true,
+                        onClick = onResume
+                    )
+
+                    OutlinedButton(
+                        onClick = { confirmRestart = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Restart Level")
+                    }
+
+                    TextButton(
+                        onClick = { confirmExit = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Exit to Home",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
             }
 
-            TextButton(
-                onClick = {
-                    showExitConfirmation = true
-                },
-                modifier = Modifier.fillMaxWidth()
+        } else {
+
+            // Portrait: stack the information and actions.
+            Column(
+                modifier = Modifier.padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Exit to Home",
-                    color = MaterialTheme.colorScheme.error
+                    text = "Game Paused",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
+
+                Text(
+                    text = "Your current progress is safe.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = formattedTime,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                AdventureButton(
+                    text = "Resume Game",
+                    compact = true,
+                    onClick = onResume
+                )
+
+                OutlinedButton(
+                    onClick = { confirmRestart = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Restart Level")
+                }
+
+                TextButton(
+                    onClick = { confirmExit = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Exit to Home",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
             }
         }
     }
