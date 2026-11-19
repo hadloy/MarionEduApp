@@ -165,6 +165,12 @@ fun AppNav(
     // One controller owns the app's navigation history.
     val navController = rememberNavController()
 
+    // True while the player is completing a question round.
+// The bottom bar is hidden only on the active game screen.
+    var isGameRoundActive by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     // Preserve the current username during normal rotation.
     var activeUsername by rememberSaveable {
         mutableStateOf("")
@@ -211,14 +217,27 @@ fun AppNav(
      * The initial Welcome screen stays separate.
      * The temporary database test route stays separate too.
      */
+    /**
+     * Display bottom navigation on Home, Level Selection,
+     * Score History and Settings.
+     *
+     * Hide it while an actual game round is running.
+     *
+     * This gives the puzzle and multiple-choice answers
+     * additional vertical space.
+     */
+    val isOnGameRoute = currentRoute.startsWith("game/")
+
+    val isMainDestination =
+        currentRoute.startsWith("home/") ||
+                isOnGameRoute ||
+                currentRoute == "score" ||
+                currentRoute == "setting"
+
     val showBottomBar =
         activeUsername.isNotBlank() &&
-                (
-                        currentRoute.startsWith("home/") ||
-                                currentRoute.startsWith("game/") ||
-                                currentRoute == "score" ||
-                                currentRoute == "setting"
-                        )
+                isMainDestination &&
+                !(isOnGameRoute && isGameRoundActive)
 
     val selectedDestination = when {
         currentRoute.startsWith("home/") -> "home"
@@ -357,7 +376,12 @@ fun AppNav(
                 GameScreen(
                     currentContext = currentContext,
                     navController = navController,
-                    username = username
+                    username = username,
+
+                    // Receive information about whether a round is active.
+                    onRoundActiveChanged = { isActive ->
+                        isGameRoundActive = isActive
+                    }
                 )
             }
 

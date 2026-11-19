@@ -1,3 +1,4 @@
+
 package com.example.marioneduapp.screen
 
 import android.content.Context
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,10 +21,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -31,11 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-
 import androidx.navigation.NavHostController
 import androidx.room.Room
 
@@ -68,30 +70,42 @@ import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
 import java.util.Locale
 
 /**
- * Main Maths Adventure screen.
+ * Main Maths Adventure gameplay screen.
  *
- * Navigation:
- * - Level Selection shows AdventureTopBar with Back.
- * - Active gameplay keeps its existing layout.
- * - The bottom navigation is managed by MainActivity.
+ * MILESTONE 2 CHANGES:
  *
- * Gameplay:
- * - All three puzzle types use AnswerChoices.
- * - Selection, timer and score stay in the ViewModel.
- * - Completed results are saved through Room.
+ * 1. Notify AppNav when a game round is active.
+ * 2. Remove the tall portrait gameplay app bar.
+ * 3. Use a compact status header.
+ * 4. Keep portrait answer controls outside puzzle scroll.
+ * 5. Improve landscape padding and spacing.
+ *
+ * UNCHANGED:
+ *
+ * - Three difficulty levels
+ * - Three types of puzzle
+ * - Four multiple-choice answers
+ * - Scoring and timer
+ * - Room result saving
+ * - Existing level-selection navigation
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameScreen(
     currentContext: Context,
     navController: NavHostController,
     username: String,
+    onRoundActiveChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
 
     val landscape = isLandscape()
 
-    // Create the existing repositories and ViewModel factory.
+    /**
+     * Create the existing repository dependencies.
+     *
+     * This is the same setup used in the working
+     * version of GameScreen.
+     */
     val factory = remember(currentContext, username) {
 
         val sessionRepository = PuzzleSessionRepository(
@@ -121,6 +135,7 @@ fun GameScreen(
         )
     }
 
+    // ViewModel survives normal rotation.
     val puzzleViewModel: ImagePuzzleViewModel = viewModel(
         factory = factory
     )
@@ -128,6 +143,44 @@ fun GameScreen(
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
 
+    /**
+     * Decide whether this is an active game session.
+     *
+     * Hide the bottom bar while questions are loading
+     * or the player is answering them.
+     *
+     * Display the bar again on Level Selection,
+     * loading error, and final Results.
+     */
+    val activeRound =
+        uiState.selectedLevel != null &&
+                !uiState.isComplete &&
+                uiState.errorMessage == null
+
+    /**
+     * Tell AppNav whether to display bottom navigation.
+     *
+     * LaunchedEffect runs after composition, avoiding
+     * updates to parent state during composition.
+     */
+    LaunchedEffect(activeRound) {
+        onRoundActiveChanged(activeRound)
+    }
+
+    /**
+     * Reset the navigation visibility state when
+     * this GameScreen leaves composition.
+     *
+     * Without this cleanup, a later visit to Play
+     * could inherit an outdated hidden-bar flag.
+     */
+    DisposableEffect(Unit) {
+        onDispose {
+            onRoundActiveChanged(false)
+        }
+    }
+
+    // Format time as mm:ss.
     val formattedTime = String.format(
         Locale.US,
         "%02d:%02d",
@@ -143,10 +196,10 @@ fun GameScreen(
     }
 
     /**
-     * Return to the personalised Home screen.
+     * Back from Level Selection to Home.
      *
-     * popBackStack works when Home opened Level Selection.
-     * The fallback handles cases with no previous destination.
+     * The upcoming Pause milestone will provide
+     * a dedicated exit path from unfinished games.
      */
     val backToHome: () -> Unit = {
 
@@ -163,27 +216,19 @@ fun GameScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
 
+        /**
+         * Only Level Selection has a full top bar.
+         *
+         * Active gameplay uses the compact GameStatus
+         * component instead, providing more space.
+         */
         topBar = {
 
             if (uiState.selectedLevel == null) {
 
-                // NEW: identical Back button in both orientations.
                 AdventureTopBar(
                     title = "Choose Your Adventure",
                     onBack = backToHome
-                )
-
-            } else if (!landscape) {
-
-                // Temporary gameplay header.
-                // This will be redesigned when we add Pause.
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "Maths Adventure",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
                 )
             }
         }
@@ -194,7 +239,6 @@ fun GameScreen(
             // ========================================
             // LEVEL SELECTION
             // ========================================
-
             uiState.selectedLevel == null -> {
 
                 Box(
@@ -205,7 +249,6 @@ fun GameScreen(
                     contentAlignment = Alignment.Center
                 ) {
 
-                    // No duplicate landscape Back button.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -226,7 +269,6 @@ fun GameScreen(
             // ========================================
             // LOADING
             // ========================================
-
             uiState.isLoading -> {
 
                 Box(
@@ -254,7 +296,6 @@ fun GameScreen(
             // ========================================
             // ERROR
             // ========================================
-
             uiState.errorMessage != null ||
                     (
                             uiState.totalQuestions == 0 &&
@@ -295,9 +336,8 @@ fun GameScreen(
             }
 
             // ========================================
-            // RESULTS
+            // FINAL RESULTS
             // ========================================
-
             uiState.isComplete -> {
 
                 Box(
@@ -310,8 +350,8 @@ fun GameScreen(
 
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
                             .widthIn(max = 780.dp)
+                            .fillMaxWidth()
                             .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -333,7 +373,7 @@ fun GameScreen(
                             }
                         )
 
-                        // Existing Room saving feedback.
+                        // Existing Room save status.
                         when {
 
                             uiState.isSavingResult -> {
@@ -361,9 +401,8 @@ fun GameScreen(
             }
 
             // ========================================
-            // ACTIVE GAMEPLAY
+            // ACTIVE MULTIPLE-CHOICE GAME
             // ========================================
-
             else -> {
 
                 ActiveGameContent(
@@ -382,16 +421,24 @@ fun GameScreen(
     }
 }
 
+// ===================================================
+// RESPONSIVE GAME LAYOUT
+// ===================================================
+
 /**
- * Responsive multiple-choice gameplay.
+ * Displays active gameplay in both orientations.
  *
- * Portrait:
- * - Status at the top.
- * - Question above answers.
- *
- * Landscape:
+ * PORTRAIT:
  * - Compact status at the top.
- * - Question left, answer panel right.
+ * - Scrollable puzzle in the middle.
+ * - Answer choices and action fixed below the puzzle.
+ *
+ * LANDSCAPE:
+ * - Compact status at the top.
+ * - Question to the left, answers to the right.
+ * - Both areas use controlled independent scrolling.
+ *
+ * All answer choices still use one ViewModel state.
  */
 @Composable
 private fun ActiveGameContent(
@@ -406,12 +453,16 @@ private fun ActiveGameContent(
 
     if (landscape) {
 
+        // ============================================
+        // LANDSCAPE
+        // ============================================
+
         Column(
             modifier = modifier.padding(
-                horizontal = 16.dp,
-                vertical = 4.dp
+                horizontal = 20.dp,
+                vertical = 6.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
             GameStatus(
@@ -419,25 +470,33 @@ private fun ActiveGameContent(
                 username = username,
                 levelName = levelName,
                 formattedTime = formattedTime,
-                compact = true
+                landscape = true
             )
 
-            key(state.roundNumber, state.questionNumber) {
+            /**
+             * A centred two-column composition.
+             *
+             * The left panel gets slightly more width
+             * to accommodate image and pyramid puzzles.
+             */
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
 
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                // LEFT: visual question.
+                key(state.roundNumber, state.questionNumber) {
 
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .weight(1.15f)
-                            .fillMaxSize()
+                            .weight(1.1f)
+                            .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
 
                         GameQuestionVisual(
@@ -445,42 +504,61 @@ private fun ActiveGameContent(
                             compact = true
                         )
                     }
+                }
 
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.Center
-                    ) {
+                // RIGHT: all answer interaction.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
 
-                        GameAnswerPanel(
-                            state = state,
-                            viewModel = viewModel,
-                            compact = true
-                        )
-                    }
+                    GameAnswerPanel(
+                        state = state,
+                        viewModel = viewModel,
+                        compact = true
+                    )
                 }
             }
         }
 
     } else {
 
+        // ============================================
+        // PORTRAIT
+        // ============================================
+
         Column(
             modifier = modifier.padding(
-                horizontal = 16.dp,
-                vertical = 8.dp
+                horizontal = 14.dp,
+                vertical = 6.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
 
+            // Compact player status uses little height.
             GameStatus(
                 state = state,
                 username = username,
                 levelName = levelName,
                 formattedTime = formattedTime,
-                compact = false
+                landscape = false
             )
 
+            /**
+             * QUESTION AREA
+             *
+             * This receives the remaining available
+             * vertical height after reserving room for
+             * the answer choices and action button.
+             *
+             * For small screens, only the question area
+             * scrolls. The answer panel stays visible.
+             */
             key(state.roundNumber, state.questionNumber) {
 
                 Column(
@@ -489,27 +567,42 @@ private fun ActiveGameContent(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.Center
                 ) {
 
                     GameQuestionVisual(
                         puzzle = state.selectedPuzzle,
-                        compact = false
-                    )
-
-                    GameAnswerPanel(
-                        state = state,
-                        viewModel = viewModel,
-                        compact = false
+                        compact = true
                     )
                 }
             }
+
+            /**
+             * ANSWER AREA
+             *
+             * All four options and the action button
+             * are kept outside the puzzle scroll.
+             *
+             * Compact tiles provide additional room.
+             */
+            GameAnswerPanel(
+                state = state,
+                viewModel = viewModel,
+                compact = true
+            )
         }
     }
 }
 
+// ===================================================
+// COMPACT GAME STATUS
+// ===================================================
+
 /**
- * Game progress, score and elapsed time.
+ * Shows level, player, question, score and timer.
+ *
+ * Portrait uses two concise rows.
+ * Landscape uses one row plus the progress bar.
  */
 @Composable
 private fun GameStatus(
@@ -517,7 +610,7 @@ private fun GameStatus(
     username: String,
     levelName: String,
     formattedTime: String,
-    compact: Boolean
+    landscape: Boolean
 ) {
 
     val progress = if (state.totalQuestions > 0) {
@@ -528,10 +621,45 @@ private fun GameStatus(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
 
-        if (compact) {
+        if (landscape) {
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
+                Text(
+                    text = "$levelName · $username",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = "Question ${state.questionNumber}/${state.totalQuestions}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = "Score ${state.score}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                Text(
+                    text = formattedTime,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+        } else {
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -540,36 +668,18 @@ private fun GameStatus(
             ) {
 
                 Text(
-                    text = "Level $levelName · $username",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
+                    text = "Level $levelName",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    text = "Q ${state.questionNumber}/${state.totalQuestions}  " +
-                            "Score ${state.score}  $formattedTime",
-                    style = MaterialTheme.typography.bodyMedium
+                    text = formattedTime,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
             }
-
-        } else {
-
-            Text(
-                text = "Player: $username",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-
-            Text(
-                text = "Level ${state.selectedLevel} - $levelName",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Question ${state.questionNumber} of ${state.totalQuestions}",
-                style = MaterialTheme.typography.bodyMedium
-            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -577,13 +687,13 @@ private fun GameStatus(
             ) {
 
                 Text(
-                    text = "Score: ${state.score}/${state.totalQuestions}",
-                    style = MaterialTheme.typography.bodyLarge
+                    text = "Question ${state.questionNumber}/${state.totalQuestions}",
+                    style = MaterialTheme.typography.bodyMedium
                 )
 
                 Text(
-                    text = "Time: $formattedTime",
-                    style = MaterialTheme.typography.bodyLarge
+                    text = "Score ${state.score}/${state.totalQuestions}",
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
@@ -595,8 +705,15 @@ private fun GameStatus(
     }
 }
 
+// ===================================================
+// QUESTION VISUAL
+// ===================================================
+
 /**
- * Displays the current question without answer controls.
+ * Displays IMAGE, PYRAMID or CALCULATION questions.
+ *
+ * The puzzle cards remain visual-only.
+ * No answer controls appear here.
  */
 @Composable
 private fun GameQuestionVisual(
@@ -614,7 +731,9 @@ private fun GameQuestionVisual(
         when (puzzle.type) {
 
             PuzzleType.IMAGE -> {
+
                 puzzle.imageName?.let { path ->
+
                     ImagePuzzleCard(
                         imagePath = path,
                         compact = compact
@@ -623,7 +742,9 @@ private fun GameQuestionVisual(
             }
 
             PuzzleType.PYRAMID -> {
+
                 puzzle.pyramid?.let { pyramid ->
+
                     NumberPyramidCard(
                         pyramid = pyramid,
                         compact = compact
@@ -632,7 +753,9 @@ private fun GameQuestionVisual(
             }
 
             PuzzleType.CALCULATION -> {
+
                 puzzle.calculation?.let { question ->
+
                     CalculationPuzzleCard(
                         question = question,
                         compact = compact
@@ -643,11 +766,18 @@ private fun GameQuestionVisual(
     }
 }
 
+// ===================================================
+// SHARED ANSWER PANEL
+// ===================================================
+
 /**
- * Shared multiple-choice interaction area.
+ * All three puzzle types use the same answer panel.
  *
- * The selected option is stored in ImagePuzzleViewModel.
- * Submission and scoring remain unchanged.
+ * The ViewModel stores the selected answer.
+ * Rotation does not reset the selection.
+ *
+ * Submit and Next Question occupy the same place.
+ * Feedback appears above that action.
  */
 @Composable
 private fun GameAnswerPanel(
@@ -663,9 +793,7 @@ private fun GameAnswerPanel(
             .fillMaxWidth()
             .widthIn(max = 440.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(
-            if (compact) 6.dp else 12.dp
-        )
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
 
         Text(
@@ -684,15 +812,17 @@ private fun GameAnswerPanel(
             compact = compact
         )
 
+        // Feedback is never part of the puzzle visual.
         if (state.feedback != null) {
+
             Text(
                 text = state.feedback,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center
             )
         }
 
-        // The same area displays Submit or Next Question.
+        // One action location for the entire game.
         if (!state.answerSubmitted) {
 
             AdventureButton(
