@@ -187,30 +187,25 @@ fun AppNav(
     val gameRoute = "game/${Uri.encode(activeUsername)}"
 
     /**
-     * Navigate between tabs.
+     * Navigate between the four main destinations: Home, Play, Scores and Settings.
      *
-     * launchSingleTop avoids creating another copy
-     * when the player taps the selected destination.
+     * The username remains available through activeUsername in AppNav.
      *
-     * popUpTo Home keeps navigation organised and
-     * allows returning to the personalised dashboard.
+     * launchSingleTop prevents opening a duplicate destination when tapping the same tab again.
+     *
      */
     val navigateToTab: (String) -> Unit = { destination ->
 
         if (activeUsername.isNotBlank()) {
 
             navController.navigate(destination) {
-                launchSingleTop = true
-                restoreState = true
 
-                popUpTo("home/{username}") {
-                    saveState = true
-                    inclusive = false
-                }
+                // Avoid opening another copy when
+                // the destination is already on top.
+                launchSingleTop = true
             }
         }
     }
-
     /**
      * Keep the bottom bar on the main app screens.
      *
