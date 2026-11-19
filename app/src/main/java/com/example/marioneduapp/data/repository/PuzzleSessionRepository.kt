@@ -1,8 +1,10 @@
+
 package com.example.marioneduapp.data.repository
 
 import com.example.marioneduapp.data.model.MathsQuestion
 import com.example.marioneduapp.data.model.Puzzle
 import com.example.marioneduapp.data.model.PuzzleType
+import kotlinx.coroutines.CancellationException
 
 class PuzzleSessionRepository(
     private val imageRepository: PuzzleAssetRepository,
@@ -10,20 +12,19 @@ class PuzzleSessionRepository(
     private val mathsRepository: MathsRepository
 ) {
 
-    // Retrofit requests require a suspend function.
     suspend fun createSession(level: Int): List<Puzzle> {
 
         require(level in 1..3) {
             "Level must be 1, 2 or 3"
         }
 
-        // 1. Load the three image puzzles.
+        // Load three image puzzles from the selected level.
         val imagePuzzles = imageRepository
             .getPuzzlesForLevel(level)
             .shuffled()
             .take(3)
 
-        // 2. Generate three interactive pyramids.
+        // Generate three level-specific number pyramids.
         val pyramidPuzzles = (1..3).map { number ->
 
             val pyramid = pyramidGenerator.generate(level)
@@ -38,7 +39,6 @@ class PuzzleSessionRepository(
             )
         }
 
-        // 3. Generate four calculation puzzles.
         val operations = listOf(
             "addition",
             "subtraction",
@@ -46,55 +46,14 @@ class PuzzleSessionRepository(
             "division"
         )
 
+        // Generate one question for each operation.
         val calculationPuzzles = operations.mapIndexed {
                 index, operation ->
 
-            // These API levels match our earlier tests.
-            val apiLevel = when (operation) {
-                "addition" -> 8
-                "subtraction" -> 8
-                "multiplication" -> 15
-                "division" -> 4
-                else -> 8
-            }
-
-            // Request several division problems so we can
-            // find one without a remainder.
-            val requestedCount = if (
-                operation == "division"
-            ) 10 else 1
-
-            // If the API fails, generate locally instead.
-            val apiQuestion = try {
-
-                mathsRepository.getMathsProblems(
-                    operation = operation,
-                    level = apiLevel,
-                    count = requestedCount
-                ).firstOrNull { question ->
-
-                    operation != "division" ||
-                            question.remainder == 0
-                }
-
-            } catch (exception: Exception) {
-
-                // Propagate cancellation instead of
-                // treating it like an API failure.
-                if (exception is
-                            kotlinx.coroutines.CancellationException
-                ) {
-                    throw exception
-                }
-
-                null
-            }
-
-            val question = apiQuestion
-                ?: createFallbackQuestion(
-                    operation = operation,
-                    level = level
-                )
+            val question = getLevelQuestion(
+                operation = operation,
+                level = level
+            )
 
             Puzzle(
                 id = "calculation_${level}_$index",
@@ -106,7 +65,7 @@ class PuzzleSessionRepository(
             )
         }
 
-        // 4. Combine and shuffle all ten questions.
+        // Shuffle all ten questions for the round.
         return (
                 imagePuzzles +
                         pyramidPuzzles +
@@ -114,56 +73,199 @@ class PuzzleSessionRepository(
                 ).shuffled()
     }
 
-    // Offline fallback if the API cannot provide a question.
+    private suspend fun getLevelQuestion(
+        operation: String,
+        level: Int
+    ): MathsQuestion {
+
+        // Request different API difficulty levels.
+        val apiLevel = when (operation) {
+            "addition", "subtraction" -> when (level) {
+                1 -> 3
+                2 -> 8
+                else -> 15
+            }
+
+            "multiplication" -> when (level) {
+                1 -> 3
+                2 -> 8
+                else -> 15
+            }
+
+            "division" -> when (level) {
+                1 -> 2
+                2 -> 4
+                else -> 6
+            }
+
+            else -> error("Unsupported operation")
+        }
+
+        val apiQuestion = try {
+
+            mathsRepository.getMathsProblems(
+                operation = operation,
+                level = apiLevel,
+                count = 5
+            ).firstOrNull { question ->
+
+                isSuitableForLevel(
+                    question = question,
+                    operation = operation,
+                    level = level
+                )
+            }
+
+        } catch (exception: CancellationException) {
+            throw exception
+
+        } catch (exception: Exception) {
+            null
+        }
+
+        // Use a local question if the API result is unsuitable.
+        return apiQuestion ?: createFallbackQuestion(
+            operation = operation,
+            level = level
+        )
+    }
+
+    private fun isSuitableForLevel(
+        question: MathsQuestion,
+        operation: String,
+        level: Int
+    ): Boolean {
+
+        val a = question.firstNumber
+        val b = question.secondNumber
+
+        // Number ranges define the mathematical difficulty.
+        val basicRange = when (level) {
+            1 -> 1..10
+            2 -> 5..20
+            else -> 20..60
+        }
+
+        val factorRange = when (level) {
+            1 -> 1..5
+            2 -> 3..10
+            else -> 6..15
+        }
+
+        val divisionRange = when (level) {
+            1 -> 1..5
+            2 -> 2..10
+            else -> 6..15
+        }
+
+        return when (operation) {
+
+            "addition" -> {
+                a in basicRange &&
+                        b in basicRange &&
+                        question.correctAnswer == a + b
+            }
+
+            "subtraction" -> {
+                b in basicRange &&
+                        question.correctAnswer in basicRange &&
+                        a == b + question.correctAnswer
+            }
+
+            "multiplication" -> {
+                a in factorRange &&
+                        b in factorRange &&
+                        question.correctAnswer == a * b
+            }
+
+            "division" -> {
+                b in divisionRange &&
+                        question.correctAnswer in divisionRange &&
+                        question.remainder == 0 &&
+                        a == b * question.correctAnswer
+            }
+
+            else -> false
+        }
+    }
+
     private fun createFallbackQuestion(
         operation: String,
         level: Int
     ): MathsQuestion {
 
-        val range = when (level) {
+        val basicRange = when (level) {
             1 -> 1..10
             2 -> 5..20
-            3 -> 10..50
-            else -> 1..10
+            else -> 20..60
         }
 
-        val a = range.random()
-        val b = range.random()
+        val factorRange = when (level) {
+            1 -> 1..5
+            2 -> 3..10
+            else -> 6..15
+        }
+
+        val divisionRange = when (level) {
+            1 -> 1..5
+            2 -> 2..10
+            else -> 6..15
+        }
 
         return when (operation) {
 
-            "addition" -> MathsQuestion(
-                id = "fallback_add",
-                operation = operation,
-                firstNumber = a,
-                secondNumber = b,
-                correctAnswer = a + b
-            )
+            "addition" -> {
+                val a = basicRange.random()
+                val b = basicRange.random()
 
-            "subtraction" -> MathsQuestion(
-                id = "fallback_sub",
-                operation = operation,
-                firstNumber = a + b,
-                secondNumber = b,
-                correctAnswer = a
-            )
+                MathsQuestion(
+                    id = "fallback_add",
+                    operation = operation,
+                    firstNumber = a,
+                    secondNumber = b,
+                    correctAnswer = a + b
+                )
+            }
 
-            "multiplication" -> MathsQuestion(
-                id = "fallback_mul",
-                operation = operation,
-                firstNumber = a,
-                secondNumber = b,
-                correctAnswer = a * b
-            )
+            "subtraction" -> {
+                val answer = basicRange.random()
+                val b = basicRange.random()
 
-            "division" -> MathsQuestion(
-                id = "fallback_div",
-                operation = operation,
-                firstNumber = a * b,
-                secondNumber = b,
-                correctAnswer = a,
-                remainder = 0
-            )
+                MathsQuestion(
+                    id = "fallback_sub",
+                    operation = operation,
+                    firstNumber = answer + b,
+                    secondNumber = b,
+                    correctAnswer = answer
+                )
+            }
+
+            "multiplication" -> {
+                val a = factorRange.random()
+                val b = factorRange.random()
+
+                MathsQuestion(
+                    id = "fallback_mul",
+                    operation = operation,
+                    firstNumber = a,
+                    secondNumber = b,
+                    correctAnswer = a * b
+                )
+            }
+
+            "division" -> {
+                val answer = divisionRange.random()
+                val divisor = divisionRange.random()
+
+                MathsQuestion(
+                    id = "fallback_div",
+                    operation = operation,
+                    firstNumber = answer * divisor,
+                    secondNumber = divisor,
+                    correctAnswer = answer,
+                    remainder = 0
+                )
+            }
 
             else -> error("Unsupported operation")
         }
