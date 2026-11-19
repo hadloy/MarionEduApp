@@ -67,4 +67,7 @@ dependencies {
 // Gson converter: transform JSON into Kotlin objects
     implementation("com.squareup.retrofit2:converter-gson:3.0.0")
 
+    // Background learning progress summaries
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+
 }

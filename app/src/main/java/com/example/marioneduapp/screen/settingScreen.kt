@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +42,8 @@ import androidx.navigation.NavHostController
 import androidx.room.Room
 
 import com.example.marioneduapp.data.preferences.AppPreferences
+import com.example.marioneduapp.background.ProgressStorage
+import com.example.marioneduapp.background.ProgressWorkScheduler
 import com.example.marioneduapp.data.repository.GameResultRepository
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.ui.components.AdventureTopBar
@@ -56,6 +60,8 @@ fun SettingScreen(
     onMusicEnabledChange: (Boolean) -> Unit,
     soundEffectsEnabled: Boolean,
     onSoundEffectsEnabledChange: (Boolean) -> Unit,
+    hasActivePlayer: Boolean,
+    onOpenProgress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val landscape = isLandscape()
@@ -87,6 +93,14 @@ fun SettingScreen(
 
     var showDeleteDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    // Remove cached summaries after scores are actually deleted.
+    LaunchedEffect(resetState.message) {
+        if (resetState.message == "Saved scores deleted.") {
+            ProgressStorage.clearSummaries(context)
+            ProgressWorkScheduler.refresh(context)
+        }
     }
 
     // One switch controls the entire light/dark appearance.
@@ -223,6 +237,18 @@ fun SettingScreen(
                     }
 
                     SettingsSection(
+                        title = "Learning",
+                        modifier = Modifier.weight(1f),
+                        compact = true
+                    ) {
+                        Button(
+                            onClick = onOpenProgress,
+                            enabled = hasActivePlayer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Progress", style = MaterialTheme.typography.labelMedium) }
+                    }
+
+                    SettingsSection(
                         title = "Saved Scores",
                         modifier = Modifier.weight(1f),
                         compact = true
@@ -268,6 +294,23 @@ fun SettingScreen(
                         checked = soundEffectsEnabled,
                         onCheckedChange = onSoundEffectsEnabledChange
                     )
+                }
+
+                SettingsSection(title = "Learning Progress") {
+                    Text(
+                        text = "Optional, local weekly summaries. Off by default; " +
+                            "you choose whether to enable them.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = onOpenProgress,
+                        enabled = hasActivePlayer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("View Learning Progress") }
+                    if (!hasActivePlayer) {
+                        Text("Enter a nickname first to view progress.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                 }
 
                 SettingsSection(

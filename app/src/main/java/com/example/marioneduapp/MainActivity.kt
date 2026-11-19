@@ -55,6 +55,7 @@ import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.screen.GameScreen
 import com.example.marioneduapp.screen.HomeScreen
 import com.example.marioneduapp.screen.LandingScreen
+import com.example.marioneduapp.screen.LearningProgressScreen
 import com.example.marioneduapp.screen.ScoreScreen
 import com.example.marioneduapp.screen.SettingScreen
 import com.example.marioneduapp.ui.components.AppBottomBar
@@ -398,7 +399,30 @@ fun AppNav(
 
                     soundEffectsEnabled = soundEffectsEnabled,
                     onSoundEffectsEnabledChange =
-                        onSoundEffectsEnabledChange
+                        onSoundEffectsEnabledChange,
+                    hasActivePlayer = activeUsername.isNotBlank(),
+                    onOpenProgress = {
+                        if (activeUsername.isNotBlank()) {
+                            navController.navigate(
+                                "progress/${Uri.encode(activeUsername)}"
+                            ) { launchSingleTop = true }
+                        }
+                    }
+                )
+            }
+
+            // =====================================
+            // OPTIONAL LEARNING PROGRESS
+            // =====================================
+            composable(
+                route = "progress/{username}",
+                arguments = listOf(navArgument("username") {
+                    type = NavType.StringType
+                })
+            ) { entry ->
+                LearningProgressScreen(
+                    navController = navController,
+                    username = entry.arguments?.getString("username").orEmpty()
                 )
             }
 
