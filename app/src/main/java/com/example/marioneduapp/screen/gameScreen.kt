@@ -87,6 +87,7 @@ fun GameScreen(
     navController: NavHostController,
     username: String,
     onRoundActiveChanged: (Boolean) -> Unit,
+    initialLevel: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val landscape = isLandscape()
@@ -126,6 +127,16 @@ fun GameScreen(
 
     val uiState by puzzleViewModel.uiState
         .collectAsStateWithLifecycle()
+
+    // Start a Home-selected difficulty automatically.
+    LaunchedEffect(puzzleViewModel, initialLevel) {
+        if (
+            initialLevel in 1..3 &&
+            puzzleViewModel.uiState.value.selectedLevel == null
+        ) {
+            puzzleViewModel.startLevel(initialLevel)
+        }
+    }
 
     val formattedTime = String.format(
         Locale.US,
@@ -203,7 +214,17 @@ fun GameScreen(
     ) { innerPadding ->
 
         when {
-
+            // Show loading instead of the level picker for direct starts.
+            uiState.selectedLevel == null && initialLevel in 1..3 -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
             // Select Easy, Medium or Hard.
             uiState.selectedLevel == null -> {
                 Box(

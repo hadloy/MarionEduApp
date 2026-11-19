@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -18,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -57,7 +53,7 @@ fun HomeScreen(
     val landscape = isLandscape()
     val context = LocalContext.current.applicationContext
 
-    // Read saved scores from the existing Room database.
+    // Read saved scores from the existing database.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -72,38 +68,35 @@ fun HomeScreen(
         initialValue = emptyList()
     )
 
-    // Match player names without case or extra spaces.
+    // Match player names regardless of capitalisation.
     val playerKey = remember(username) {
         username.trim().lowercase(Locale.ROOT)
     }
 
     val playerResults = remember(results, playerKey) {
-        results.filter { result ->
-            result.username.trim().lowercase(Locale.ROOT) ==
-                    playerKey
+        results.filter {
+            it.username.trim().lowercase(Locale.ROOT) == playerKey
         }
     }
 
-    val completedRounds = playerResults.size
-
-    val bestScore = playerResults.maxOfOrNull {
+    val personalBest = playerResults.maxOfOrNull {
         it.score
-    }
-
-    val bestScoreText = bestScore?.let {
+    }?.let {
         "$it/10"
     } ?: "—"
 
-    // Open the existing level-selection screen.
-    val startChallenge: () -> Unit = {
+    val completedRounds = playerResults.size.toString()
+
+    // Start the chosen level directly from Home.
+    val startLevel: (Int) -> Unit = { level ->
         navController.navigate(
-            "game/${Uri.encode(username)}"
+            "game/${Uri.encode(username)}?level=$level"
         ) {
             launchSingleTop = true
         }
     }
 
-    // Return to nickname entry without deleting scores.
+    // Change Player never deletes saved scores.
     val changePlayer: () -> Unit = {
         navController.navigate("landing") {
             popUpTo(navController.graph.id) {
@@ -114,412 +107,417 @@ fun HomeScreen(
     }
 
     if (landscape) {
-
-        HomeLandscapeContent(
+        HomeLandscape(
             username = username,
-            bestScore = bestScoreText,
-            completedRounds = completedRounds,
-            onStart = startChallenge,
-            onChangePlayer = changePlayer,
+            best = personalBest,
+            rounds = completedRounds,
+            startLevel = startLevel,
+            changePlayer = changePlayer,
             modifier = modifier
         )
-
     } else {
-
-        HomePortraitContent(
+        HomePortrait(
             username = username,
-            bestScore = bestScoreText,
-            completedRounds = completedRounds,
-            onStart = startChallenge,
-            onChangePlayer = changePlayer,
+            best = personalBest,
+            rounds = completedRounds,
+            startLevel = startLevel,
+            changePlayer = changePlayer,
             modifier = modifier
         )
     }
 }
 
-// ==================================================
-// PORTRAIT HOME
-// ==================================================
-
 @Composable
-private fun HomePortraitContent(
+private fun HomePortrait(
     username: String,
-    bestScore: String,
-    completedRounds: Int,
-    onStart: () -> Unit,
-    onChangePlayer: () -> Unit,
+    best: String,
+    rounds: String,
+    startLevel: (Int) -> Unit,
+    changePlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 600.dp)
+                .widthIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = 20.dp,
-                    vertical = 16.dp
+                    horizontal = 18.dp,
+                    vertical = 12.dp
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            // Player greeting and Change Player button.
-            HomeGreeting(
+            HomeHeader(
                 username = username,
-                onChangePlayer = onChangePlayer,
+                changePlayer = changePlayer,
                 compact = false
             )
 
-            // Main gameplay action.
-            ChallengeCard(
-                onStart = onStart,
-                compact = false
+            HomeInstructions(compact = false)
+
+            LevelCard(
+                level = 1,
+                title = "Easy",
+                subtitle = "Practise the basics",
+                startLevel = startLevel
             )
 
-            // Both statistics share the same fixed height.
+            LevelCard(
+                level = 2,
+                title = "Medium",
+                subtitle = "Challenge your thinking",
+                startLevel = startLevel
+            )
+
+            LevelCard(
+                level = 3,
+                title = "Hard",
+                subtitle = "Take on bigger numbers",
+                startLevel = startLevel
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-
-                PlayerStatisticCard(
+                HomeStat(
                     title = "Personal Best",
-                    value = bestScore,
-                    modifier = Modifier.weight(1f),
-                    height = 110.dp
+                    value = best,
+                    modifier = Modifier.weight(1f)
                 )
 
-                PlayerStatisticCard(
+                HomeStat(
                     title = "Completed Rounds",
-                    value = completedRounds.toString(),
-                    modifier = Modifier.weight(1f),
-                    height = 110.dp
+                    value = rounds,
+                    modifier = Modifier.weight(1f)
                 )
             }
-
-            Text(
-                text = if (completedRounds == 0) {
-                    "Your adventure starts with your first challenge!"
-                } else {
-                    "Keep exploring and learning at your own pace."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }
 
-// ==================================================
-// LANDSCAPE HOME
-// ==================================================
-
 @Composable
-private fun HomeLandscapeContent(
+private fun HomeLandscape(
     username: String,
-    bestScore: String,
-    completedRounds: Int,
-    onStart: () -> Unit,
-    onChangePlayer: () -> Unit,
+    best: String,
+    rounds: String,
+    startLevel: (Int) -> Unit,
+    changePlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+        modifier = modifier.fillMaxSize()
     ) {
+        val compact = maxHeight < 320.dp
 
-        // Use short spacing on landscape phones.
-        val shortScreen = maxHeight < 360.dp
-
-        val horizontalPadding = if (shortScreen) {
-            12.dp
-        } else {
-            20.dp
-        }
-
-        val verticalPadding = if (shortScreen) {
-            4.dp
-        } else {
-            12.dp
-        }
-
-        val contentSpacing = if (shortScreen) {
-            6.dp
-        } else {
-            12.dp
-        }
-
-        // Vertical scrolling remains an accessibility fallback.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 1100.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = horizontalPadding,
-                    vertical = verticalPadding
+                    horizontal = 12.dp,
+                    vertical = if (compact) 4.dp else 10.dp
                 ),
             verticalArrangement = Arrangement.spacedBy(
-                contentSpacing
+                if (compact) 6.dp else 10.dp
             )
         ) {
-
-            HomeGreeting(
-                username = username,
-                onChangePlayer = onChangePlayer,
-                compact = true
-            )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-
-                // Give the main challenge card more width.
-                ChallengeCard(
-                    onStart = onStart,
-                    compact = true,
-                    modifier = Modifier.weight(1.2f)
-                )
-
-                // Display matching-height statistics beside it.
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier.weight(1f)
                 ) {
-
-                    PlayerStatisticCard(
-                        title = "Personal Best",
-                        value = bestScore,
-                        height = if (shortScreen) {
-                            65.dp
-                        } else {
-                            80.dp
-                        },
-                        compact = true
-                    )
-
-                    PlayerStatisticCard(
-                        title = "Completed Rounds",
-                        value = completedRounds.toString(),
-                        height = if (shortScreen) {
-                            65.dp
-                        } else {
-                            80.dp
-                        },
+                    HomeHeader(
+                        username = username,
+                        changePlayer = changePlayer,
                         compact = true
                     )
                 }
+
+                HomeStat(
+                    title = "Best",
+                    value = best,
+                    modifier = Modifier.weight(0.3f),
+                    compact = true
+                )
+
+                HomeStat(
+                    title = "Rounds",
+                    value = rounds,
+                    modifier = Modifier.weight(0.3f),
+                    compact = true
+                )
+            }
+
+            HomeInstructions(compact = true)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LevelCard(
+                    level = 1,
+                    title = "Easy",
+                    subtitle = "Practise the basics",
+                    startLevel = startLevel,
+                    modifier = Modifier.weight(1f),
+                    compact = true
+                )
+
+                LevelCard(
+                    level = 2,
+                    title = "Medium",
+                    subtitle = "Challenge your thinking",
+                    startLevel = startLevel,
+                    modifier = Modifier.weight(1f),
+                    compact = true
+                )
+
+                LevelCard(
+                    level = 3,
+                    title = "Hard",
+                    subtitle = "Take on bigger numbers",
+                    startLevel = startLevel,
+                    modifier = Modifier.weight(1f),
+                    compact = true
+                )
             }
         }
     }
 }
 
-// ==================================================
-// PLAYER GREETING
-// ==================================================
-
 @Composable
-private fun HomeGreeting(
+private fun HomeHeader(
     username: String,
-    onChangePlayer: () -> Unit,
+    changePlayer: () -> Unit,
     compact: Boolean
 ) {
-
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(
-                if (compact) 1.dp else 4.dp
-            )
+            modifier = Modifier.weight(1f)
         ) {
-
             Text(
                 text = "Hello, ${username.trim()}!",
                 style = if (compact) {
-                    MaterialTheme.typography.titleLarge
+                    MaterialTheme.typography.titleMedium
                 } else {
-                    MaterialTheme.typography.headlineMedium
+                    MaterialTheme.typography.headlineSmall
                 },
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Text(
-                text = "Ready for your next adventure?",
-                style = if (compact) {
-                    MaterialTheme.typography.bodySmall
-                } else {
-                    MaterialTheme.typography.bodyMedium
-                },
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (compact) 1 else 2
-            )
+            if (!compact) {
+                Text(
+                    text = "Ready for a maths adventure?",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
 
         OutlinedButton(
-            onClick = onChangePlayer,
+            onClick = changePlayer,
             contentPadding =
                 androidx.compose.foundation.layout.PaddingValues(
-                    horizontal = 10.dp,
-                    vertical = 6.dp
+                    horizontal = 8.dp,
+                    vertical = 4.dp
                 )
         ) {
-
             Text(
                 text = "Change Player",
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1
             )
         }
     }
 }
 
-// ==================================================
-// START CHALLENGE CARD
-// ==================================================
+@Composable
+private fun HomeInstructions(
+    compact: Boolean
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = "Choose your challenge",
+            style = if (compact) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.titleLarge
+            },
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            text = "Tap a level to start. Solve 10 puzzles " +
+                    "and earn 1 point for each correct answer.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
-private fun ChallengeCard(
-    onStart: () -> Unit,
-    compact: Boolean,
-    modifier: Modifier = Modifier
+private fun LevelCard(
+    level: Int,
+    title: String,
+    subtitle: String,
+    startLevel: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
+    val background = when (level) {
+        1 -> Color(0xFFCDEDE3)
+        2 -> Color(0xFFDDD5FA)
+        else -> Color(0xFFFFE4AB)
+    }
+
+    val foreground = when (level) {
+        1 -> Color(0xFF23584A)
+        2 -> Color(0xFF493A87)
+        else -> Color(0xFF795011)
+    }
 
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        onClick = {
+            startLevel(level)
+        },
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(
+                min = if (compact) 94.dp else 78.dp
+            ),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
+            containerColor = background
         )
     ) {
+        if (compact) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "$level  $title",
+                    color = foreground,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
 
+                Text(
+                    text = subtitle,
+                    color = foreground,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = "Tap to play →",
+                    color = foreground,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = 14.dp,
+                        vertical = 12.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$level",
+                    color = foreground,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = title,
+                        color = foreground,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = subtitle,
+                        color = foreground,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Text(
+                    text = "Play →",
+                    color = foreground,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeStat(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(13.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
         Column(
             modifier = Modifier.padding(
-                if (compact) 12.dp else 18.dp
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 6.dp else 12.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(
-                if (compact) 7.dp else 12.dp
-            )
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-
             Text(
-                text = "Start a Challenge",
+                text = value,
+                color = MaterialTheme.colorScheme.primary,
                 style = if (compact) {
                     MaterialTheme.typography.titleMedium
                 } else {
                     MaterialTheme.typography.titleLarge
                 },
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary
-            )
-
-            Text(
-                text = if (compact) {
-                    "Choose a difficulty and solve 10 maths puzzles."
-                } else {
-                    "Choose Easy, Medium or Hard and solve " +
-                            "10 maths puzzles."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
-                maxLines = if (compact) 2 else 3
-            )
-
-            // A contrasting button makes the action obvious.
-            Button(
-                onClick = onStart,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (compact) 40.dp else 52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color(0xFF382A78)
-                ),
-                contentPadding =
-                    androidx.compose.foundation.layout.PaddingValues(
-                        horizontal = 12.dp,
-                        vertical = 6.dp
-                    )
-            ) {
-
-                Text(
-                    text = "Choose a Level",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-// ==================================================
-// PLAYER STATISTICS
-// ==================================================
-
-@Composable
-private fun PlayerStatisticCard(
-    title: String,
-    value: String,
-    height: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false
-) {
-
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(if (compact) 10.dp else 14.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start
-        ) {
-
-            Text(
-                text = value,
-                style = if (compact) {
-                    MaterialTheme.typography.titleLarge
-                } else {
-                    MaterialTheme.typography.headlineMedium
-                },
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1
             )
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

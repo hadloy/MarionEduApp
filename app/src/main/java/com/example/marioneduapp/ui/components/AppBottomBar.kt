@@ -1,7 +1,7 @@
+
 package com.example.marioneduapp.ui.components
 
 import androidx.compose.foundation.clickable
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,51 +26,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Shared bottom navigation for Maths Adventure.
- *
- * Four destinations:
- * - Home
- * - Play
- * - Scores
- * - Settings
- *
- * Updated to:
- * - Respect the Android gesture navigation area.
- * - Fit smaller landscape screens.
- * - Keep a consistent active-tab highlight.
- * - Provide large clickable regions.
- */
 @Composable
 fun AppBottomBar(
     selectedDestination: String,
     landscape: Boolean,
     onHome: () -> Unit,
-    onPlay: () -> Unit,
     onScores: () -> Unit,
     onSettings: () -> Unit
 ) {
-
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
-
-        /**
-         * Reserve space for the Android navigation
-         * gesture indicator.
-         *
-         * This is the main correction for the
-         * overlapping labels in your screenshots.
-         */
         modifier = Modifier.navigationBarsPadding()
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(
-                    if (landscape) 52.dp else 64.dp
-                ),
+                .height(if (landscape) 52.dp else 64.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
 
@@ -80,15 +52,6 @@ fun AppBottomBar(
                 selected = selectedDestination == "home",
                 compact = landscape,
                 onClick = onHome,
-                modifier = Modifier.weight(1f)
-            )
-
-            BottomBarItem(
-                title = "Play",
-                symbol = "▶",
-                selected = selectedDestination == "game",
-                compact = landscape,
-                onClick = onPlay,
                 modifier = Modifier.weight(1f)
             )
 
@@ -113,13 +76,6 @@ fun AppBottomBar(
     }
 }
 
-/**
- * One navigation destination.
- *
- * The entire tab is clickable, not just the symbol.
- *
- * selected is also exposed to accessibility services.
- */
 @Composable
 private fun BottomBarItem(
     title: String,
@@ -129,7 +85,6 @@ private fun BottomBarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val itemColor = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
@@ -148,12 +103,10 @@ private fun BottomBarItem(
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(
-            if (compact) 1.dp else 2.dp,
+            space = if (compact) 1.dp else 2.dp,
             alignment = Alignment.CenterVertically
         )
     ) {
-
-        // A small symbol above the destination label.
         Text(
             text = symbol,
             fontSize = if (compact) 19.sp else 23.sp,
@@ -163,7 +116,6 @@ private fun BottomBarItem(
             maxLines = 1
         )
 
-        // Label remains readable in both orientations.
         Text(
             text = title,
             fontSize = if (compact) 11.sp else 13.sp,
