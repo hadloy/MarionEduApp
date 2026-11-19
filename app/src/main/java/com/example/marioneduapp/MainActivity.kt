@@ -52,18 +52,16 @@ import androidx.room.Room
 
 import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.database.AppDatabase
-
 import com.example.marioneduapp.screen.GameScreen
 import com.example.marioneduapp.screen.HomeScreen
 import com.example.marioneduapp.screen.LandingScreen
 import com.example.marioneduapp.screen.LearningProgressScreen
 import com.example.marioneduapp.screen.ScoreScreen
 import com.example.marioneduapp.screen.SettingScreen
-
+import com.example.marioneduapp.ui.components.AppBackgroundMusic
 import com.example.marioneduapp.ui.components.AppBottomBar
 import com.example.marioneduapp.ui.components.isLandscape
 import com.example.marioneduapp.ui.theme.MarionEduAppTheme
-
 import com.example.marioneduapp.viewModel.AppViewModel
 import com.example.marioneduapp.viewModel.AppViewModelFactory
 
@@ -77,7 +75,8 @@ class MainActivity : ComponentActivity() {
         val currentContext = applicationContext
 
         setContent {
-            // Load saved theme and audio preferences.
+
+            // Load the saved appearance and audio settings.
             val preferences = remember {
                 AppPreferences(currentContext)
             }
@@ -94,30 +93,33 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(preferences.soundEffectsEnabled)
             }
 
+            // Support light and dark themes.
             val darkTheme = when (themeMode) {
                 AppPreferences.THEME_LIGHT -> false
                 AppPreferences.THEME_DARK -> true
                 else -> isSystemInDarkTheme()
             }
 
-            MarionEduAppTheme(
-                darkTheme = darkTheme
-            ) {
+            MarionEduAppTheme(darkTheme = darkTheme) {
+
+                // Keep one music player active across all screens.
+                AppBackgroundMusic(
+                    enabled = musicEnabled
+                )
+
+                // Keep navigation independent from music playback.
                 AppNav(
                     currentContext = currentContext,
-
                     themeMode = themeMode,
-                    onThemeModeChange = { newMode ->
-                        themeMode = newMode
-                        preferences.themeMode = newMode
+                    onThemeModeChange = { mode ->
+                        themeMode = mode
+                        preferences.themeMode = mode
                     },
-
                     musicEnabled = musicEnabled,
                     onMusicEnabledChange = { enabled ->
                         musicEnabled = enabled
                         preferences.musicEnabled = enabled
                     },
-
                     soundEffectsEnabled = soundEffectsEnabled,
                     onSoundEffectsEnabledChange = { enabled ->
                         soundEffectsEnabled = enabled
@@ -142,34 +144,27 @@ fun AppNav(
 ) {
     val navController = rememberNavController()
 
+    // Remember the currently selected player.
     var activeUsername by rememberSaveable {
         mutableStateOf("")
     }
 
-    // Keep the gameplay callback required by GameScreen.
+    // Keep the gameplay state callback.
     var isGameRoundActive by rememberSaveable {
         mutableStateOf(false)
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute =
-        backStackEntry?.destination?.route.orEmpty()
+    val currentRoute = backStackEntry?.destination?.route.orEmpty()
 
     val landscape = isLandscape()
+    val homeRoute = "home/${Uri.encode(activeUsername)}"
 
-    val homeRoute =
-        "home/${Uri.encode(activeUsername)}"
+    val isHome = currentRoute.startsWith("home/")
+    val isScores = currentRoute == "score"
+    val isSettings = currentRoute == "setting"
 
-    val isHome =
-        currentRoute.startsWith("home/")
-
-    val isScores =
-        currentRoute == "score"
-
-    val isSettings =
-        currentRoute == "setting"
-
-    // Only Home, Scores and Settings are bottom tabs.
+    // Show the three tabs only on main destinations.
     val showBottomBar =
         activeUsername.isNotBlank() &&
                 (isHome || isScores || isSettings)
@@ -181,7 +176,7 @@ fun AppNav(
         else -> ""
     }
 
-    // Preserve the existing simple tab navigation.
+    // Keep tab navigation simple and predictable.
     val navigateToTab: (String) -> Unit = { destination ->
         if (activeUsername.isNotBlank()) {
             navController.navigate(destination) {
@@ -192,8 +187,7 @@ fun AppNav(
 
     Scaffold(
         modifier = modifier,
-        containerColor =
-            MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
                 AppBottomBar(
@@ -219,7 +213,7 @@ fun AppNav(
             modifier = Modifier.padding(innerPadding)
         ) {
 
-            // Nickname entry.
+            // Ask for a player nickname on entry.
             composable("landing") {
                 LandingScreen(
                     onStartAdventure = { enteredName ->
@@ -238,7 +232,7 @@ fun AppNav(
                 )
             }
 
-            // Personalised Home with direct level cards.
+            // Home starts a difficulty with one tap.
             composable(
                 route = "home/{username}",
                 arguments = listOf(
@@ -264,7 +258,7 @@ fun AppNav(
                 )
             }
 
-            // Home cards pass a difficulty in the route.
+            // Pass an optional difficulty into GameScreen.
             composable(
                 route = "game/{username}?level={level}",
                 arguments = listOf(
@@ -302,31 +296,25 @@ fun AppNav(
                 )
             }
 
-            // Saved scores and rankings.
+            // Show saved completed rounds and rankings.
             composable("score") {
                 ScoreScreen(
                     navController = navController
                 )
             }
 
-            // Appearance, audio, data and privacy settings.
+            // Provide appearance, audio and privacy controls.
             composable("setting") {
                 SettingScreen(
                     navController = navController,
                     themeMode = themeMode,
-                    onThemeModeChange =
-                        onThemeModeChange,
+                    onThemeModeChange = onThemeModeChange,
                     musicEnabled = musicEnabled,
-                    onMusicEnabledChange =
-                        onMusicEnabledChange,
-                    soundEffectsEnabled =
-                        soundEffectsEnabled,
+                    onMusicEnabledChange = onMusicEnabledChange,
+                    soundEffectsEnabled = soundEffectsEnabled,
                     onSoundEffectsEnabledChange =
                         onSoundEffectsEnabledChange,
-
-                    hasActivePlayer =
-                        activeUsername.isNotBlank(),
-
+                    hasActivePlayer = activeUsername.isNotBlank(),
                     onOpenProgress = {
                         if (activeUsername.isNotBlank()) {
                             navController.navigate(
@@ -339,7 +327,7 @@ fun AppNav(
                 )
             }
 
-            // Optional, player-specific Learning Progress.
+            // Keep weekly progress separate for each nickname.
             composable(
                 route = "progress/{username}",
                 arguments = listOf(
@@ -359,7 +347,7 @@ fun AppNav(
                 )
             }
 
-            // Retain the existing temporary database test.
+            // Retain the existing database debugging screen.
             composable("testDB") {
                 TestDBScreen(
                     currentContext = currentContext
@@ -406,18 +394,14 @@ fun TestDBScreen(
     ) {
         OutlinedTextField(
             value = name,
-            onValueChange = {
-                name = it
-            },
+            onValueChange = { name = it },
             label = {
                 Text("Username")
             },
             modifier = Modifier.fillMaxWidth()
         )
 
-        Spacer(
-            modifier = Modifier.height(8.dp)
-        )
+        Spacer(Modifier.height(8.dp))
 
         Row {
             Button(
@@ -429,9 +413,7 @@ fun TestDBScreen(
                 Text("Add User")
             }
 
-            Spacer(
-                modifier = Modifier.width(8.dp)
-            )
+            Spacer(Modifier.width(8.dp))
 
             Button(
                 onClick = {
@@ -442,9 +424,7 @@ fun TestDBScreen(
             }
         }
 
-        Spacer(
-            modifier = Modifier.height(16.dp)
-        )
+        Spacer(Modifier.height(16.dp))
 
         LazyColumn {
             items(users) { user ->

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,9 +43,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.room.Room
 
-import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.background.ProgressStorage
 import com.example.marioneduapp.background.ProgressWorkScheduler
+import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.data.repository.GameResultRepository
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.ui.components.AdventureTopBar
@@ -64,10 +66,10 @@ fun SettingScreen(
     onOpenProgress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val landscape = isLandscape()
     val context = LocalContext.current.applicationContext
+    val landscape = isLandscape()
 
-    // Use the existing Room database.
+    // Connect to the existing scores database.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -76,6 +78,7 @@ fun SettingScreen(
         ).build()
     }
 
+    // Use the existing score-reset ViewModel.
     val repository = remember(database) {
         GameResultRepository(database.appDao())
     }
@@ -95,7 +98,7 @@ fun SettingScreen(
         mutableStateOf(false)
     }
 
-    // Remove cached summaries after scores are actually deleted.
+    // Clear derived summaries after scores are deleted.
     LaunchedEffect(resetState.message) {
         if (resetState.message == "Saved scores deleted.") {
             ProgressStorage.clearSummaries(context)
@@ -103,32 +106,19 @@ fun SettingScreen(
         }
     }
 
-    // One switch controls the entire light/dark appearance.
-    val darkModeEnabled = themeMode == AppPreferences.THEME_DARK
-
-    val onDarkModeChange: (Boolean) -> Unit = { enabled ->
-        onThemeModeChange(
-            if (enabled) {
-                AppPreferences.THEME_DARK
-            } else {
-                AppPreferences.THEME_LIGHT
-            }
-        )
-    }
-
-    // Confirm before deleting any completed games.
+    // Ask permission before permanently deleting scores.
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = {
                 showDeleteDialog = false
             },
             title = {
-                Text("Delete all saved scores?")
+                Text("Delete saved scores?")
             },
             text = {
                 Text(
-                    "This permanently deletes completed game " +
-                            "history from this device. Settings will remain unchanged."
+                    "All completed scores and learning summaries " +
+                            "will be deleted. This cannot be undone."
                 )
             },
             confirmButton = {
@@ -157,6 +147,118 @@ fun SettingScreen(
         )
     }
 
+    // Dark mode changes only the appearance preference.
+    val appearance: @Composable (Boolean) -> Unit = { compact ->
+        SettingsSwitch(
+            title = "Dark mode",
+            checked = themeMode == AppPreferences.THEME_DARK,
+            onCheckedChange = { checked ->
+                onThemeModeChange(
+                    if (checked) AppPreferences.THEME_DARK
+                    else AppPreferences.THEME_LIGHT
+                )
+            },
+            compact = compact
+        )
+    }
+
+    // Audio controls remain independent.
+    val audio: @Composable (Boolean) -> Unit = { compact ->
+        Column(
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            SettingsSwitch(
+                title = if (compact) "Music" else "Background music",
+                checked = musicEnabled,
+                onCheckedChange = onMusicEnabledChange,
+                compact = compact
+            )
+
+            SettingsSwitch(
+                title = if (compact) "Effects" else "Sound effects",
+                checked = soundEffectsEnabled,
+                onCheckedChange = onSoundEffectsEnabledChange,
+                compact = compact
+            )
+        }
+    }
+
+    // Learning Progress stays optional for each player.
+    val progress: @Composable (Boolean) -> Unit = { compact ->
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (!compact) {
+                Text(
+                    text = "Optional, private weekly summaries.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Button(
+                onClick = onOpenProgress,
+                enabled = hasActivePlayer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (compact) "Open Progress"
+                    else "View Learning Progress",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
+
+            if (!hasActivePlayer) {
+                Text(
+                    text = "Choose a player first.",
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+
+    // Score deletion always requires a confirmation.
+    val savedScores: @Composable (Boolean) -> Unit = { compact ->
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    showDeleteDialog = true
+                },
+                enabled = !resetState.isDeleting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                )
+            ) {
+                Text(
+                    text = if (compact) "Reset Scores"
+                    else "Reset Saved Scores",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
+
+            resetState.message?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            resetState.error?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -172,200 +274,119 @@ fun SettingScreen(
         }
     ) { innerPadding ->
 
+        // Keep scrolling for small screens and large text.
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(
-                    horizontal = if (landscape) 12.dp else 16.dp,
-                    vertical = if (landscape) 6.dp else 12.dp
+                    horizontal = if (landscape) 8.dp else 16.dp,
+                    vertical = if (landscape) 5.dp else 10.dp
                 ),
             verticalArrangement = Arrangement.spacedBy(
-                if (landscape) 8.dp else 12.dp
+                if (landscape) 6.dp else 10.dp
             )
         ) {
 
-            if (!landscape) {
-                Text(
-                    text = "Personalise your adventure",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             if (landscape) {
 
-                // Landscape places all three sections side by side.
+                // Four cards share one row on landscape phones.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-
-                    SettingsSection(
+                    SettingsCard(
                         title = "Appearance",
-                        modifier = Modifier.weight(1f),
-                        compact = true
+                        compact = true,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        SettingsSwitch(
-                            title = "Dark mode",
-                            description = null,
-                            checked = darkModeEnabled,
-                            onCheckedChange = onDarkModeChange
-                        )
+                        appearance(true)
                     }
 
-                    SettingsSection(
+                    SettingsCard(
                         title = "Audio",
-                        modifier = Modifier.weight(1.15f),
-                        compact = true
+                        compact = true,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        SettingsSwitch(
-                            title = "Music",
-                            description = null,
-                            checked = musicEnabled,
-                            onCheckedChange = onMusicEnabledChange
-                        )
-
-                        SettingsSwitch(
-                            title = "Sound effects",
-                            description = null,
-                            checked = soundEffectsEnabled,
-                            onCheckedChange = onSoundEffectsEnabledChange
-                        )
+                        audio(true)
                     }
 
-                    SettingsSection(
-                        title = "Learning",
-                        modifier = Modifier.weight(1f),
-                        compact = true
+                    SettingsCard(
+                        title = "Learning Progress",
+                        compact = true,
+                        modifier = Modifier.weight(1.15f)
                     ) {
-                        Button(
-                            onClick = onOpenProgress,
-                            enabled = hasActivePlayer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Progress", style = MaterialTheme.typography.labelMedium) }
+                        progress(true)
                     }
 
-                    SettingsSection(
+                    SettingsCard(
                         title = "Saved Scores",
-                        modifier = Modifier.weight(1f),
-                        compact = true
+                        compact = true,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        ResetScoresControls(
-                            compact = true,
-                            isDeleting = resetState.isDeleting,
-                            message = resetState.message,
-                            error = resetState.error,
-                            onResetClick = {
-                                showDeleteDialog = true
-                            }
-                        )
+                        savedScores(true)
                     }
                 }
 
             } else {
 
-                SettingsSection(
-                    title = "Appearance"
-                ) {
-                    SettingsSwitch(
-                        title = "Dark mode",
-                        description = "Use the darker colour theme",
-                        checked = darkModeEnabled,
-                        onCheckedChange = onDarkModeChange
-                    )
+                // Portrait uses larger, vertically stacked cards.
+                SettingsCard(title = "Appearance") {
+                    appearance(false)
                 }
 
-                SettingsSection(
-                    title = "Audio"
-                ) {
-                    SettingsSwitch(
-                        title = "Background music",
-                        description = "Gentle music while playing",
-                        checked = musicEnabled,
-                        onCheckedChange = onMusicEnabledChange
-                    )
-
-                    SettingsSwitch(
-                        title = "Sound effects",
-                        description = "Sounds for correct and incorrect answers",
-                        checked = soundEffectsEnabled,
-                        onCheckedChange = onSoundEffectsEnabledChange
-                    )
+                SettingsCard(title = "Audio") {
+                    audio(false)
                 }
 
-                SettingsSection(title = "Learning Progress") {
-                    Text(
-                        text = "Optional, local weekly summaries. Off by default; " +
-                            "you choose whether to enable them.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Button(
-                        onClick = onOpenProgress,
-                        enabled = hasActivePlayer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("View Learning Progress") }
-                    if (!hasActivePlayer) {
-                        Text("Enter a nickname first to view progress.",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
+                SettingsCard(title = "Learning Progress") {
+                    progress(false)
                 }
 
-                SettingsSection(
-                    title = "Saved Scores"
-                ) {
-                    Text(
-                        text = "Remove completed game history.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    ResetScoresControls(
-                        compact = false,
-                        isDeleting = resetState.isDeleting,
-                        message = resetState.message,
-                        error = resetState.error,
-                        onResetClick = {
-                            showDeleteDialog = true
-                        }
-                    )
+                SettingsCard(title = "Saved Scores") {
+                    savedScores(false)
                 }
             }
         }
     }
 }
 
+// Draw a compact section without unnecessary decoration.
 @Composable
-private fun SettingsSection(
+private fun SettingsCard(
     title: String,
-    modifier: Modifier = Modifier,
     compact: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
         Column(
             modifier = Modifier.padding(
-                if (compact) 10.dp else 16.dp
+                horizontal = if (compact) 8.dp else 13.dp,
+                vertical = if (compact) 7.dp else 10.dp
             ),
             verticalArrangement = Arrangement.spacedBy(
-                if (compact) 6.dp else 12.dp
+                if (compact) 3.dp else 7.dp
             )
         ) {
             Text(
                 text = title,
                 style = if (compact) {
-                    MaterialTheme.typography.titleSmall
+                    MaterialTheme.typography.labelMedium
                 } else {
-                    MaterialTheme.typography.titleLarge
+                    MaterialTheme.typography.titleMedium
                 },
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             content()
@@ -373,97 +394,34 @@ private fun SettingsSection(
     }
 }
 
+// Reuse the same switch row for appearance and audio.
 @Composable
 private fun SettingsSwitch(
     title: String,
-    description: String?,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    compact: Boolean
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
+        Text(
+            text = title,
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
-            )
-
-            if (description != null) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+            style = if (compact) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
 
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange
         )
-    }
-}
-
-@Composable
-private fun ResetScoresControls(
-    compact: Boolean,
-    isDeleting: Boolean,
-    message: String?,
-    error: String?,
-    onResetClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        OutlinedButton(
-            onClick = onResetClick,
-            enabled = !isDeleting,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.error
-            ),
-            contentPadding =
-                androidx.compose.foundation.layout.PaddingValues(
-                    horizontal = 6.dp,
-                    vertical = 6.dp
-                )
-        ) {
-            Text(
-                text = if (compact) "Reset Scores"
-                else "Reset Saved Scores",
-                style = MaterialTheme.typography.labelMedium
-            )
-        }
-
-        if (isDeleting) {
-            Text(
-                text = "Deleting...",
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-
-        if (message != null) {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-
-        if (error != null) {
-            Text(
-                text = error,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
     }
 }

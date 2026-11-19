@@ -1,8 +1,6 @@
 
 package com.example.marioneduapp.ui.components
 
-import android.content.Context
-import android.content.SharedPreferences
 import android.media.MediaPlayer
 import android.util.Log
 
@@ -24,7 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.marioneduapp.R
 import com.example.marioneduapp.data.preferences.AppPreferences
 
-private const val AUDIO_TAG = "MathsAdventureAudio"
+private const val EFFECT_TAG = "MathsAdventureAudio"
 
 @Composable
 fun GameAudioEffect(
@@ -38,78 +36,39 @@ fun GameAudioEffect(
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    // Read the saved sound-effects preference.
     val preferences = remember(context) {
         AppPreferences(context)
-    }
-
-    var musicEnabled by remember {
-        mutableStateOf(preferences.musicEnabled)
     }
 
     var effectsEnabled by remember {
         mutableStateOf(preferences.soundEffectsEnabled)
     }
 
-    var appInForeground by remember {
+    // Refresh preference state when the game is displayed.
+    LaunchedEffect(Unit) {
+        effectsEnabled = preferences.soundEffectsEnabled
+    }
+
+    // Track whether Android is displaying the app.
+    var inForeground by remember(lifecycleOwner) {
         mutableStateOf(
             lifecycleOwner.lifecycle.currentState
                 .isAtLeast(Lifecycle.State.RESUMED)
         )
     }
 
-    // Read changes whenever Settings saves an audio preference.
-    DisposableEffect(context) {
-        val sharedPreferences = context.getSharedPreferences(
-            "maths_adventure_preferences",
-            Context.MODE_PRIVATE
-        )
-
-        val listener =
-            SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-                musicEnabled = preferences.musicEnabled
-                effectsEnabled = preferences.soundEffectsEnabled
-            }
-
-        sharedPreferences.registerOnSharedPreferenceChangeListener(
-            listener
-        )
-
-        musicEnabled = preferences.musicEnabled
-        effectsEnabled = preferences.soundEffectsEnabled
-
-        onDispose {
-            sharedPreferences.unregisterOnSharedPreferenceChangeListener(
-                listener
-            )
-        }
-    }
-
-    // Create the looping background music player once.
-    val musicPlayer = remember(context) {
-        MediaPlayer.create(
-            context,
-            R.raw.adventure_music
-        )?.apply {
-            isLooping = true
-
-            // Use full playback volume while diagnosing the issue.
-            setVolume(1f, 1f)
-
-            Log.d(AUDIO_TAG, "Music player created")
-        }
-    }
-
-    // Monitor whether the application is visible.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
-                    appInForeground = true
+                    inForeground = true
+                    effectsEnabled = preferences.soundEffectsEnabled
                 }
 
                 Lifecycle.Event.ON_PAUSE,
                 Lifecycle.Event.ON_STOP -> {
-                    appInForeground = false
+                    inForeground = false
                 }
 
                 else -> Unit
@@ -123,101 +82,68 @@ fun GameAudioEffect(
         }
     }
 
-    // Start or pause music based on the actual game state.
-    LaunchedEffect(
-        musicPlayer,
-        musicEnabled,
-        isPlaying,
-        isPaused,
-        appInForeground
-    ) {
-        val shouldPlayMusic =
-            musicEnabled &&
-                    isPlaying &&
-                    !isPaused &&
-                    appInForeground
-
-        Log.d(
-            AUDIO_TAG,
-            "Music enabled=$musicEnabled, " +
-                    "gameActive=$isPlaying, " +
-                    "paused=$isPaused, " +
-                    "foreground=$appInForeground, " +
-                    "shouldPlay=$shouldPlayMusic"
-        )
-
-        if (musicPlayer == null) {
-            Log.e(AUDIO_TAG, "Music player could not be created")
-        } else {
-            try {
-                if (shouldPlayMusic) {
-                    if (!musicPlayer.isPlaying) {
-                        musicPlayer.start()
-                        Log.d(AUDIO_TAG, "Background music started")
-                    }
-                } else {
-                    if (musicPlayer.isPlaying) {
-                        musicPlayer.pause()
-                        Log.d(AUDIO_TAG, "Background music paused")
-                    }
-                }
-            } catch (exception: Exception) {
-                Log.e(
-                    AUDIO_TAG,
-                    "Music playback failed",
-                    exception
-                )
-            }
-        }
+    // Keep track of active sound players.
+    val soundPlayers = remember {
+        mutableListOf<MediaPlayer>()
     }
 
-    // Track completed answers to avoid repeated effects.
+    // Prevent repeated feedback for one submitted answer.
     var lastPlayedAnswer by rememberSaveable {
         mutableStateOf("")
     }
 
     val answerKey = "$roundNumber:$questionNumber"
 
-    // Play one correct or incorrect sound per submission.
+    // Play feedback only after an actual answer submission.
     LaunchedEffect(
         answerSubmitted,
         answerKey,
         answerCorrect,
         effectsEnabled,
-        appInForeground
+        inForeground
     ) {
         if (
+            isPlaying &&
+            !isPaused &&
             answerSubmitted &&
             lastPlayedAnswer != answerKey
         ) {
             lastPlayedAnswer = answerKey
 
-            if (effectsEnabled && appInForeground) {
-                val soundResource = if (answerCorrect) {
+            if (effectsEnabled && inForeground) {
+                val resource = if (answerCorrect) {
                     R.raw.correct_answer
                 } else {
                     R.raw.incorrect_answer
                 }
 
                 try {
-                    val sound = MediaPlayer.create(
+                    val player = MediaPlayer.create(
                         context,
-                        soundResource
+                        resource
                     )
 
-                    sound?.apply {
+                    player?.apply {
                         setVolume(0.75f, 0.75f)
 
-                        setOnCompletionListener {
-                            it.release()
+                        setOnCompletionListener { completed ->
+                            soundPlayers.remove(completed)
+                            completed.release()
                         }
 
+                        setOnErrorListener { failed, _, _ ->
+                            soundPlayers.remove(failed)
+                            failed.release()
+                            true
+                        }
+
+                        soundPlayers.add(this)
                         start()
                     }
                 } catch (exception: Exception) {
                     Log.e(
-                        AUDIO_TAG,
-                        "Sound effect failed",
+                        EFFECT_TAG,
+                        "Unable to play answer sound",
                         exception
                     )
                 }
@@ -225,14 +151,16 @@ fun GameAudioEffect(
         }
     }
 
-    // Release the music player when GameScreen is removed.
-    DisposableEffect(musicPlayer) {
+    // Release unfinished effects when gameplay closes.
+    DisposableEffect(Unit) {
         onDispose {
-            musicPlayer?.runCatching {
-                release()
+            soundPlayers.toList().forEach { player ->
+                player.runCatching {
+                    release()
+                }
             }
 
-            Log.d(AUDIO_TAG, "Music player released")
+            soundPlayers.clear()
         }
     }
 }
