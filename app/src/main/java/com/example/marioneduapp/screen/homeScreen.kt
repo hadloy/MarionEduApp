@@ -40,6 +40,7 @@ import androidx.navigation.NavHostController
 import androidx.room.Room
 
 import com.example.marioneduapp.database.AppDatabase
+import com.example.marioneduapp.ui.components.AdventureBackground
 import com.example.marioneduapp.ui.components.isLandscape
 
 import java.util.Locale
@@ -50,10 +51,10 @@ fun HomeScreen(
     username: String,
     modifier: Modifier = Modifier
 ) {
-    val landscape = isLandscape()
     val context = LocalContext.current.applicationContext
+    val landscape = isLandscape()
 
-    // Read saved scores from the existing database.
+    // Read existing results without modifying the database.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -62,32 +63,33 @@ fun HomeScreen(
         ).build()
     }
 
+    // Observe scores so Home updates after a completed game.
     val results by remember(database) {
         database.appDao().getAllUsers()
     }.collectAsStateWithLifecycle(
         initialValue = emptyList()
     )
 
-    // Match player names regardless of capitalisation.
+    // Treat nicknames with different capitalisation as one player.
     val playerKey = remember(username) {
         username.trim().lowercase(Locale.ROOT)
     }
 
+    // Show only the current player's completed rounds.
     val playerResults = remember(results, playerKey) {
-        results.filter {
-            it.username.trim().lowercase(Locale.ROOT) == playerKey
+        results.filter { result ->
+            result.username.trim().lowercase(Locale.ROOT) ==
+                    playerKey
         }
     }
 
-    val personalBest = playerResults.maxOfOrNull {
-        it.score
-    }?.let {
-        "$it/10"
-    } ?: "—"
+    val personalBest = playerResults
+        .maxOfOrNull { it.score }
+        ?.let { "$it/10" } ?: "—"
 
     val completedRounds = playerResults.size.toString()
 
-    // Start the chosen level directly from Home.
+    // Start the chosen difficulty without an extra selection screen.
     val startLevel: (Int) -> Unit = { level ->
         navController.navigate(
             "game/${Uri.encode(username)}?level=$level"
@@ -96,7 +98,7 @@ fun HomeScreen(
         }
     }
 
-    // Change Player never deletes saved scores.
+    // Changing nicknames never removes Room results.
     val changePlayer: () -> Unit = {
         navController.navigate("landing") {
             popUpTo(navController.graph.id) {
@@ -106,38 +108,45 @@ fun HomeScreen(
         }
     }
 
-    if (landscape) {
-        HomeLandscape(
-            username = username,
-            best = personalBest,
-            rounds = completedRounds,
-            startLevel = startLevel,
-            changePlayer = changePlayer,
-            modifier = modifier
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+        // Display the general fantasy background behind Home.
+        AdventureBackground(
+            modifier = Modifier.fillMaxSize()
         )
-    } else {
-        HomePortrait(
-            username = username,
-            best = personalBest,
-            rounds = completedRounds,
-            startLevel = startLevel,
-            changePlayer = changePlayer,
-            modifier = modifier
-        )
+
+        if (landscape) {
+            HomeLandscape(
+                username = username,
+                best = personalBest,
+                rounds = completedRounds,
+                startLevel = startLevel,
+                changePlayer = changePlayer
+            )
+        } else {
+            HomePortrait(
+                username = username,
+                best = personalBest,
+                rounds = completedRounds,
+                startLevel = startLevel,
+                changePlayer = changePlayer
+            )
+        }
     }
 }
 
+// Display level cards vertically on portrait screens.
 @Composable
 private fun HomePortrait(
     username: String,
     best: String,
     rounds: String,
     startLevel: (Int) -> Unit,
-    changePlayer: () -> Unit,
-    modifier: Modifier = Modifier
+    changePlayer: () -> Unit
 ) {
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -159,38 +168,39 @@ private fun HomePortrait(
 
             HomeInstructions(compact = false)
 
-            LevelCard(
+            HomeLevelCard(
                 level = 1,
                 title = "Easy",
                 subtitle = "Practise the basics",
                 startLevel = startLevel
             )
 
-            LevelCard(
+            HomeLevelCard(
                 level = 2,
                 title = "Medium",
                 subtitle = "Challenge your thinking",
                 startLevel = startLevel
             )
 
-            LevelCard(
+            HomeLevelCard(
                 level = 3,
                 title = "Hard",
                 subtitle = "Take on bigger numbers",
                 startLevel = startLevel
             )
 
+            // Keep both statistics together beneath the levels.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                HomeStat(
+                HomeStatistic(
                     title = "Personal Best",
                     value = best,
                     modifier = Modifier.weight(1f)
                 )
 
-                HomeStat(
+                HomeStatistic(
                     title = "Completed Rounds",
                     value = rounds,
                     modifier = Modifier.weight(1f)
@@ -200,17 +210,17 @@ private fun HomePortrait(
     }
 }
 
+// Fit all three level choices horizontally in landscape.
 @Composable
 private fun HomeLandscape(
     username: String,
     best: String,
     rounds: String,
     startLevel: (Int) -> Unit,
-    changePlayer: () -> Unit,
-    modifier: Modifier = Modifier
+    changePlayer: () -> Unit
 ) {
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize()
     ) {
         val compact = maxHeight < 320.dp
 
@@ -241,14 +251,14 @@ private fun HomeLandscape(
                     )
                 }
 
-                HomeStat(
+                HomeStatistic(
                     title = "Best",
                     value = best,
                     modifier = Modifier.weight(0.3f),
                     compact = true
                 )
 
-                HomeStat(
+                HomeStatistic(
                     title = "Rounds",
                     value = rounds,
                     modifier = Modifier.weight(0.3f),
@@ -263,7 +273,7 @@ private fun HomeLandscape(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LevelCard(
+                HomeLevelCard(
                     level = 1,
                     title = "Easy",
                     subtitle = "Practise the basics",
@@ -272,7 +282,7 @@ private fun HomeLandscape(
                     compact = true
                 )
 
-                LevelCard(
+                HomeLevelCard(
                     level = 2,
                     title = "Medium",
                     subtitle = "Challenge your thinking",
@@ -281,7 +291,7 @@ private fun HomeLandscape(
                     compact = true
                 )
 
-                LevelCard(
+                HomeLevelCard(
                     level = 3,
                     title = "Hard",
                     subtitle = "Take on bigger numbers",
@@ -294,6 +304,7 @@ private fun HomeLandscape(
     }
 }
 
+// Display the nickname and player-switching action.
 @Composable
 private fun HomeHeader(
     username: String,
@@ -324,8 +335,8 @@ private fun HomeHeader(
             if (!compact) {
                 Text(
                     text = "Ready for a maths adventure?",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -347,6 +358,7 @@ private fun HomeHeader(
     }
 }
 
+// Explain how to start and how points are earned.
 @Composable
 private fun HomeInstructions(
     compact: Boolean
@@ -361,20 +373,23 @@ private fun HomeInstructions(
             } else {
                 MaterialTheme.typography.titleLarge
             },
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Text(
             text = "Tap a level to start. Solve 10 puzzles " +
                     "and earn 1 point for each correct answer.",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (compact) 2 else 3
         )
     }
 }
 
+// Make each difficulty a large one-tap button.
 @Composable
-private fun LevelCard(
+private fun HomeLevelCard(
     level: Int,
     title: String,
     subtitle: String,
@@ -395,9 +410,7 @@ private fun LevelCard(
     }
 
     Card(
-        onClick = {
-            startLevel(level)
-        },
+        onClick = { startLevel(level) },
         modifier = modifier
             .fillMaxWidth()
             .heightIn(
@@ -435,6 +448,7 @@ private fun LevelCard(
                     fontWeight = FontWeight.Bold
                 )
             }
+
         } else {
             Row(
                 modifier = Modifier
@@ -481,8 +495,9 @@ private fun LevelCard(
     }
 }
 
+// Display the current player's Room statistics.
 @Composable
-private fun HomeStat(
+private fun HomeStatistic(
     title: String,
     value: String,
     modifier: Modifier = Modifier,
