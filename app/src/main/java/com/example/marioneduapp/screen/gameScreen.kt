@@ -1,4 +1,3 @@
-
 package com.example.marioneduapp.screen
 
 import android.content.Context
@@ -84,12 +83,12 @@ import java.util.Locale
 
 @Composable
 fun GameScreen(
+    modifier: Modifier = Modifier,
     currentContext: Context,
     navController: NavHostController,
     username: String,
     onRoundActiveChanged: (Boolean) -> Unit,
     initialLevel: Int = 0,
-    modifier: Modifier = Modifier
 ) {
     val landscape = isLandscape()
 
@@ -322,7 +321,8 @@ fun GameScreen(
                             AdventureButton(
                                 text = "Choose Another Level",
                                 secondary = true,
-                                onClick = puzzleViewModel::changeLevel
+                                // Return Home because level selection happens there.
+                                onClick = backToHome
                             )
                         }
                     }
@@ -355,8 +355,8 @@ fun GameScreen(
                                 landscape = landscape,
                                 onPlayAgain =
                                     puzzleViewModel::restartRound,
-                                onChangeLevel =
-                                    puzzleViewModel::changeLevel,
+                                // Return Home instead of clearing the level in GameScreen.
+                                onChangeLevel = backToHome,
                                 onScoreHistory = {
                                     navController.navigate("score")
                                 }
