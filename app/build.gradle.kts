@@ -62,7 +62,14 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+// Mock repositories during ViewModel tests.
+    testImplementation("org.mockito:mockito-core:5.18.0")
 
+// Run Android-dependent ViewModel code on the JVM.
+    testImplementation("org.robolectric:robolectric:4.15.1")
+
+// Control the Main coroutine dispatcher during tests.
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 // Retrofit: communicate with the external API
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
 
