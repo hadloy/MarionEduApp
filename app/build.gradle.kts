@@ -78,5 +78,15 @@ dependencies {
 
     // Background learning progress summaries
     implementation("androidx.work:work-runtime-ktx:2.12.0")
+// Use the Compose BOM for compatible test library versions.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
 
+// Provides createComposeRule, hasText and UI interactions.
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+
+// Provides Android's JUnit test runner.
+    androidTestImplementation(libs.androidx.junit)
+
+// Provides the Compose test manifest.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
