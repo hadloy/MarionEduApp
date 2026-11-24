@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,7 +67,7 @@ fun LearningProgressScreen(
 
     // Keep the explanation optional but always accessible.
     var privacyExpanded by rememberSaveable {
-        mutableStateOf(false)
+        mutableStateOf(value = false)
     }
 
     // Listen for changes saved by WorkManager.
@@ -365,10 +366,11 @@ private fun ProgressSummary(
                 }
 
                 if (updatedAt > 0) {
+                    val currentLocale = LocalConfiguration.current.locales[0] ?: Locale.US
                     Text(
                         text = "Updated " + SimpleDateFormat(
                             "dd MMM, HH:mm",
-                            Locale.getDefault()
+                            currentLocale
                         ).format(Date(updatedAt)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
