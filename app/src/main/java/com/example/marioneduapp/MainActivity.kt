@@ -8,7 +8,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,13 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,20 +31,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-
 import androidx.room.Room
 
 import com.example.marioneduapp.data.preferences.AppPreferences
@@ -76,7 +69,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
 
-            // Load the saved appearance and audio settings.
             val preferences = remember {
                 AppPreferences(currentContext)
             }
@@ -93,7 +85,6 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(preferences.soundEffectsEnabled)
             }
 
-            // Support light and dark themes.
             val darkTheme = when (themeMode) {
                 AppPreferences.THEME_LIGHT -> false
                 AppPreferences.THEME_DARK -> true
@@ -102,12 +93,10 @@ class MainActivity : ComponentActivity() {
 
             MarionEduAppTheme(darkTheme = darkTheme) {
 
-                // Keep one music player active across all screens.
                 AppBackgroundMusic(
                     enabled = musicEnabled
                 )
 
-                // Keep navigation independent from music playback.
                 AppNav(
                     currentContext = currentContext,
                     themeMode = themeMode,
@@ -144,12 +133,11 @@ fun AppNav(
 ) {
     val navController = rememberNavController()
 
-    // Remember the currently selected player.
+    // Track the active player.
     var activeUsername by rememberSaveable {
         mutableStateOf("")
     }
 
-    // Keep the gameplay state callback.
     var isGameRoundActive by rememberSaveable {
         mutableStateOf(false)
     }
@@ -164,7 +152,6 @@ fun AppNav(
     val isScores = currentRoute == "score"
     val isSettings = currentRoute == "setting"
 
-    // Show the three tabs only on main destinations.
     val showBottomBar =
         activeUsername.isNotBlank() &&
                 (isHome || isScores || isSettings)
@@ -176,12 +163,25 @@ fun AppNav(
         else -> ""
     }
 
-    // Keep tab navigation simple and predictable.
     val navigateToTab: (String) -> Unit = { destination ->
         if (activeUsername.isNotBlank()) {
             navController.navigate(destination) {
                 launchSingleTop = true
             }
+        }
+    }
+
+    // End the current player's session.
+    val changePlayer: () -> Unit = {
+        activeUsername = ""
+        isGameRoundActive = false
+
+        // Clear previous navigation destinations.
+        navController.navigate("landing") {
+            popUpTo("landing") {
+                inclusive = true
+            }
+            launchSingleTop = true
         }
     }
 
@@ -213,15 +213,14 @@ fun AppNav(
             modifier = Modifier.padding(innerPadding)
         ) {
 
-            // Ask for a player nickname on entry.
             composable("landing") {
                 LandingScreen(
                     onStartAdventure = { enteredName ->
-                        activeUsername = enteredName
+                        activeUsername = enteredName.trim()
                         isGameRoundActive = false
 
                         navController.navigate(
-                            "home/${Uri.encode(enteredName)}"
+                            "home/${Uri.encode(activeUsername)}"
                         ) {
                             launchSingleTop = true
                         }
@@ -232,7 +231,6 @@ fun AppNav(
                 )
             }
 
-            // Home starts a difficulty with one tap.
             composable(
                 route = "home/{username}",
                 arguments = listOf(
@@ -254,11 +252,11 @@ fun AppNav(
 
                 HomeScreen(
                     navController = navController,
-                    username = username
+                    username = username,
+                    onChangePlayer = changePlayer
                 )
             }
 
-            // Pass an optional difficulty into GameScreen.
             composable(
                 route = "game/{username}?level={level}",
                 arguments = listOf(
@@ -296,14 +294,12 @@ fun AppNav(
                 )
             }
 
-            // Show saved completed rounds and rankings.
             composable("score") {
                 ScoreScreen(
                     navController = navController
                 )
             }
 
-            // Provide appearance, audio and privacy controls.
             composable("setting") {
                 SettingScreen(
                     navController = navController,
@@ -327,7 +323,6 @@ fun AppNav(
                 )
             }
 
-            // Keep weekly progress separate for each nickname.
             composable(
                 route = "progress/{username}",
                 arguments = listOf(
@@ -347,7 +342,6 @@ fun AppNav(
                 )
             }
 
-            // Retain the existing database debugging screen.
             composable("testDB") {
                 TestDBScreen(
                     currentContext = currentContext

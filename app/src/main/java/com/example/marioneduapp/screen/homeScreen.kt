@@ -49,12 +49,13 @@ import java.util.Locale
 fun HomeScreen(
     navController: NavHostController,
     username: String,
+    onChangePlayer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current.applicationContext
     val landscape = isLandscape()
 
-    // Read existing results without modifying the database.
+    // Read saved game results.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -63,19 +64,17 @@ fun HomeScreen(
         ).build()
     }
 
-    // Observe scores so Home updates after a completed game.
     val results by remember(database) {
         database.appDao().getAllUsers()
     }.collectAsStateWithLifecycle(
         initialValue = emptyList()
     )
 
-    // Treat nicknames with different capitalisation as one player.
+    // Match nicknames regardless of capitalisation.
     val playerKey = remember(username) {
         username.trim().lowercase(Locale.ROOT)
     }
 
-    // Show only the current player's completed rounds.
     val playerResults = remember(results, playerKey) {
         results.filter { result ->
             result.username.trim().lowercase(Locale.ROOT) ==
@@ -89,7 +88,7 @@ fun HomeScreen(
 
     val completedRounds = playerResults.size.toString()
 
-    // Start the chosen difficulty without an extra selection screen.
+    // Start a selected difficulty.
     val startLevel: (Int) -> Unit = { level ->
         navController.navigate(
             "game/${Uri.encode(username)}?level=$level"
@@ -98,20 +97,9 @@ fun HomeScreen(
         }
     }
 
-    // Changing nicknames never removes Room results.
-    val changePlayer: () -> Unit = {
-        navController.navigate("landing") {
-            popUpTo(navController.graph.id) {
-                inclusive = false
-            }
-            launchSingleTop = true
-        }
-    }
-
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-        // Display the general fantasy background behind Home.
         AdventureBackground(
             modifier = Modifier.fillMaxSize()
         )
@@ -122,7 +110,7 @@ fun HomeScreen(
                 best = personalBest,
                 rounds = completedRounds,
                 startLevel = startLevel,
-                changePlayer = changePlayer
+                changePlayer = onChangePlayer
             )
         } else {
             HomePortrait(
@@ -130,13 +118,13 @@ fun HomeScreen(
                 best = personalBest,
                 rounds = completedRounds,
                 startLevel = startLevel,
-                changePlayer = changePlayer
+                changePlayer = onChangePlayer
             )
         }
     }
 }
 
-// Display level cards vertically on portrait screens.
+// Portrait layout.
 @Composable
 private fun HomePortrait(
     username: String,
@@ -189,7 +177,6 @@ private fun HomePortrait(
                 startLevel = startLevel
             )
 
-            // Keep both statistics together beneath the levels.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -210,7 +197,7 @@ private fun HomePortrait(
     }
 }
 
-// Fit all three level choices horizontally in landscape.
+// Landscape layout.
 @Composable
 private fun HomeLandscape(
     username: String,
@@ -304,7 +291,7 @@ private fun HomeLandscape(
     }
 }
 
-// Display the nickname and player-switching action.
+// Player header and Change Player button.
 @Composable
 private fun HomeHeader(
     username: String,
@@ -358,7 +345,7 @@ private fun HomeHeader(
     }
 }
 
-// Explain how to start and how points are earned.
+// Challenge instructions.
 @Composable
 private fun HomeInstructions(
     compact: Boolean
@@ -387,7 +374,7 @@ private fun HomeInstructions(
     }
 }
 
-// Make each difficulty a large one-tap button.
+// Difficulty cards.
 @Composable
 private fun HomeLevelCard(
     level: Int,
@@ -448,7 +435,6 @@ private fun HomeLevelCard(
                     fontWeight = FontWeight.Bold
                 )
             }
-
         } else {
             Row(
                 modifier = Modifier
@@ -495,7 +481,7 @@ private fun HomeLevelCard(
     }
 }
 
-// Display the current player's Room statistics.
+// Player statistics.
 @Composable
 private fun HomeStatistic(
     title: String,
