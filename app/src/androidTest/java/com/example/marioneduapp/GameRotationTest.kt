@@ -2,6 +2,8 @@
 package com.example.marioneduapp
 
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.util.Log
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performTextReplacement
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,27 +23,67 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GameRotationTest {
 
-    // Launch the actual application for each test.
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
-    // Check whether text is present on the current screen.
-    private fun hasScreenText(label: String): Boolean {
+    private val tag = "GameRotationTest"
+
+    // Check whether screen text is available.
+    private fun hasScreenText(text: String): Boolean {
         return composeRule.onAllNodesWithText(
-            label
+            text = text,
+            substring = true,
+            useUnmergedTree = true
         ).fetchSemanticsNodes().isNotEmpty()
     }
 
-    // Start a new Easy game through normal navigation.
-    private fun startEasyGame() {
+    // Wait for a visible screen element without fixed delays.
+    private fun waitForText(
+        text: String,
+        timeoutMillis: Long = 15000
+    ) {
+        composeRule.waitUntil(timeoutMillis) {
+            hasScreenText(text)
+        }
+    }
 
-        // Start the application in portrait orientation.
+    // Wait until Android reports the requested orientation.
+    private fun rotateTo(
+        requestedOrientation: Int,
+        expectedOrientation: Int
+    ) {
+        Log.i(tag, "Requesting orientation: $requestedOrientation")
+
         composeRule.runOnUiThread {
             composeRule.activity.requestedOrientation =
-                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                requestedOrientation
         }
 
-        // Enter a valid nickname on the Landing screen.
+        composeRule.waitUntil(timeoutMillis = 15000) {
+            composeRule.activity.resources
+                .configuration.orientation == expectedOrientation
+        }
+
+        Log.i(tag, "Orientation change completed")
+    }
+
+    // Navigate normally into an Easy game.
+    private fun startEasyGame() {
+
+        Log.i(tag, "Starting Easy game")
+
+        rotateTo(
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            Configuration.ORIENTATION_PORTRAIT
+        )
+
+        // Wait for Landing to provide the nickname field.
+        composeRule.waitUntil(timeoutMillis = 15000) {
+            composeRule.onAllNodes(
+                hasSetTextAction()
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+
         composeRule.onNode(
             hasSetTextAction()
         ).performTextReplacement("RotationTester")
@@ -50,136 +93,132 @@ class GameRotationTest {
             "Continue"
         ).performClick()
 
-        // Wait until Home is displayed.
-        composeRule.waitUntil(timeoutMillis = 10000) {
-            hasScreenText("Choose your challenge")
-        }
+        waitForText("Choose your challenge")
 
         // Select Easy difficulty.
         composeRule.onNodeWithText(
             "Easy"
         ).performClick()
 
-        // Wait for the first question to appear.
-        composeRule.waitUntil(timeoutMillis = 30000) {
-            hasScreenText("Question 1/10") &&
-                    hasScreenText("Score 0/10")
-        }
+        // Wait for the first question and initial score.
+        waitForText("Question 1/10", 30000)
+        waitForText("Score 0/10")
+
+        Log.i(tag, "Easy game loaded successfully")
     }
 
-    // Change device orientation using the activity.
-    private fun rotateTo(orientation: Int) {
+    // Check current question number and score.
+    private fun assertPortraitGameState() {
 
-        // Request a configuration change on the UI thread.
-        composeRule.runOnUiThread {
-            composeRule.activity.requestedOrientation = orientation
-        }
+        composeRule.onNodeWithText(
+            "Question 1/10"
+        ).assertIsDisplayed()
+
+        composeRule.onNodeWithText(
+            "Score 0/10"
+        ).assertIsDisplayed()
+    }
+
+    // Check landscape-specific HUD labels.
+    private fun assertLandscapeGameState() {
+
+        composeRule.onNodeWithText(
+            "Q 1/10"
+        ).assertIsDisplayed()
+
+        composeRule.onNodeWithText(
+            "Score 0"
+        ).assertIsDisplayed()
     }
 
     @Test
     fun rotatingGame_preservesQuestionAndScore() {
 
-        // Start a fresh Easy round.
         startEasyGame()
 
-        // Confirm initial question and score.
-        composeRule.onNodeWithText(
-            "Question 1/10"
-        ).assertIsDisplayed()
+        // Confirm initial state.
+        assertPortraitGameState()
 
-        composeRule.onNodeWithText(
-            "Score 0/10"
-        ).assertIsDisplayed()
+        Log.i(tag, "Rotating active game to landscape")
 
-        // Rotate from portrait to landscape.
         rotateTo(
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            Configuration.ORIENTATION_LANDSCAPE
         )
 
-        // Wait for the landscape interface.
-        composeRule.waitUntil(timeoutMillis = 15000) {
-            hasScreenText("Q 1/10") &&
-                    hasScreenText("Score 0")
-        }
+        // Wait until landscape HUD is ready.
+        waitForText("Q 1/10")
+        waitForText("Score 0")
 
-        // Verify that rotation preserved the game state.
-        composeRule.onNodeWithText(
-            "Q 1/10"
-        ).assertIsDisplayed()
+        assertLandscapeGameState()
 
-        composeRule.onNodeWithText(
-            "Score 0"
-        ).assertIsDisplayed()
+        Log.i(tag, "Rotating active game back to portrait")
 
-        // Return to portrait orientation.
         rotateTo(
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            Configuration.ORIENTATION_PORTRAIT
         )
 
-        // Wait for the portrait interface again.
-        composeRule.waitUntil(timeoutMillis = 15000) {
-            hasScreenText("Question 1/10") &&
-                    hasScreenText("Score 0/10")
-        }
+        // Confirm game progress was retained.
+        waitForText("Question 1/10")
+        waitForText("Score 0/10")
 
-        // Question and score should remain unchanged.
-        composeRule.onNodeWithText(
-            "Question 1/10"
-        ).assertIsDisplayed()
+        assertPortraitGameState()
 
-        composeRule.onNodeWithText(
-            "Score 0/10"
-        ).assertIsDisplayed()
+        Log.i(tag, "Active game rotation test passed")
     }
 
     @Test
     fun rotatingPausedGame_preservesPauseState() {
 
-        // Start the first Easy question.
         startEasyGame()
 
-        // Pause the game before answering.
+        // Pause the current game.
         composeRule.onNodeWithText(
             "Ⅱ Pause"
         ).performClick()
 
-        // Verify the pause overlay is displayed.
+        waitForText("Game Paused")
+
         composeRule.onNodeWithText(
             "Game Paused"
         ).assertIsDisplayed()
 
-        // Rotate while the game is paused.
+        Log.i(tag, "Rotating paused game to landscape")
+
         rotateTo(
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            Configuration.ORIENTATION_LANDSCAPE
         )
 
-        // Wait for the pause overlay after rotation.
-        composeRule.waitUntil(timeoutMillis = 15000) {
-            hasScreenText("Game Paused")
-        }
+        // Pause overlay should remain visible.
+        waitForText("Game Paused")
 
-        // Confirm the game remained paused.
         composeRule.onNodeWithText(
             "Game Paused"
         ).assertIsDisplayed()
 
-        // Resume the existing round.
+        // Resume the same game.
         composeRule.onNodeWithText(
             "Resume Game"
         ).performClick()
 
-        // Verify the same question and score remain.
-        composeRule.waitUntil(timeoutMillis = 10000) {
-            hasScreenText("Q 1/10") &&
-                    hasScreenText("Score 0")
+        // Confirm progress was not reset.
+        waitForText("Q 1/10")
+        waitForText("Score 0")
+
+        assertLandscapeGameState()
+
+        Log.i(tag, "Paused game rotation test passed")
+    }
+
+    @After
+    fun restoreOrientation() {
+
+        // Leave the emulator in portrait for other tests.
+        composeRule.runOnUiThread {
+            composeRule.activity.requestedOrientation =
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-
-        composeRule.onNodeWithText(
-            "Q 1/10"
-        ).assertIsDisplayed()
-
-        composeRule.onNodeWithText(
-            "Score 0"
-        ).assertIsDisplayed()
     }
 }
