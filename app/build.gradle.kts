@@ -65,9 +65,6 @@ dependencies {
 // Mock repositories during ViewModel tests.
     testImplementation("org.mockito:mockito-core:5.18.0")
 
-// Run Android-dependent ViewModel code on the JVM.
-    testImplementation("org.robolectric:robolectric:4.15.1")
-
 // Control the Main coroutine dispatcher during tests.
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 // Retrofit: communicate with the external API
@@ -78,15 +75,8 @@ dependencies {
 
     // Background learning progress summaries
     implementation("androidx.work:work-runtime-ktx:2.12.0")
-// Use the Compose BOM for compatible test library versions.
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-
-// Provides createComposeRule, hasText and UI interactions.
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-
-// Provides Android's JUnit test runner.
-    androidTestImplementation(libs.androidx.junit)
-
-// Provides the Compose test manifest.
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    // Koin: manage application dependencies.
+    implementation(platform("io.insert-koin:koin-bom:4.2.2"))
+    implementation("io.insert-koin:koin-android")
+    implementation("io.insert-koin:koin-androidx-compose")
 }

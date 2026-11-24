@@ -2,9 +2,7 @@ package com.example.marioneduapp.screen
 
 import android.content.Context
 import android.net.Uri
-
 import androidx.activity.compose.BackHandler
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -20,21 +18,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -43,24 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-
 import androidx.navigation.NavHostController
-import androidx.room.Room
-
-import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.data.model.Puzzle
 import com.example.marioneduapp.data.model.PuzzleType
-import com.example.marioneduapp.data.remote.RetrofitClient
-
 import com.example.marioneduapp.data.repository.GameResultRepository
-import com.example.marioneduapp.data.repository.MathsRepository
-import com.example.marioneduapp.data.repository.NumberPyramidGenerator
-import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
-
 import com.example.marioneduapp.ui.components.AdventureBackground
 import com.example.marioneduapp.ui.components.AdventureButton
 import com.example.marioneduapp.ui.components.AdventureTopBar
@@ -70,16 +54,16 @@ import com.example.marioneduapp.ui.components.GamePauseOverlay
 import com.example.marioneduapp.ui.components.GameResultsContent
 import com.example.marioneduapp.ui.components.LevelSelectionContent
 import com.example.marioneduapp.ui.components.isLandscape
-
 import com.example.marioneduapp.ui.components.puzzle.CalculationPuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.ImagePuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.NumberPyramidCard
-
 import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModelFactory
-
+import org.koin.compose.koinInject
 import java.util.Locale
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @Composable
 fun GameScreen(
@@ -92,28 +76,16 @@ fun GameScreen(
 ) {
     val landscape = isLandscape()
 
-    // Create the existing puzzle and result repositories.
-    val factory = remember(currentContext, username) {
-        val sessionRepository = PuzzleSessionRepository(
-            imageRepository = PuzzleAssetRepository(
-                currentContext.applicationContext
-            ),
-            pyramidGenerator = NumberPyramidGenerator(),
-            mathsRepository = MathsRepository(
-                RetrofitClient.apiService
-            )
-        )
+// Obtain shared repositories from Koin.
+    val sessionRepository: PuzzleSessionRepository = koinInject()
+    val resultRepository: GameResultRepository = koinInject()
 
-        val database = Room.databaseBuilder(
-            currentContext.applicationContext,
-            AppDatabase::class.java,
-            "app_db"
-        ).build()
-
-        val resultRepository = GameResultRepository(
-            dao = database.appDao()
-        )
-
+// Keep the existing ViewModel lifecycle and username support.
+    val factory = remember(
+        sessionRepository,
+        resultRepository,
+        username
+    ) {
         ImagePuzzleViewModelFactory(
             repository = sessionRepository,
             gameResultRepository = resultRepository,
@@ -121,8 +93,11 @@ fun GameScreen(
         )
     }
 
-    val puzzleViewModel: ImagePuzzleViewModel = viewModel(
-        factory = factory
+    // Koin creates the ViewModel with repositories and username.
+    val puzzleViewModel: ImagePuzzleViewModel = koinViewModel(
+        parameters = {
+            parametersOf(username)
+        }
     )
 
     // Observe gameplay state without resetting it on rotation.
