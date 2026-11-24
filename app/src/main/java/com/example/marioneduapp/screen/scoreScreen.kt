@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -28,25 +29,33 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.room.Room
 
+import com.example.marioneduapp.R
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.database.User
 import com.example.marioneduapp.ui.components.AdventureTopBar
@@ -63,17 +72,18 @@ private const val SORT_SCORE_LOW = "Lowest score"
 private const val SORT_TIME_SHORT = "Shortest time"
 private const val SORT_TIME_LONG = "Longest time"
 
-// Group different capitalisations of the same nickname.
+// Group nicknames regardless of capitalisation.
 private fun scoreboardPlayerKey(name: String): String =
     name.trim().lowercase(Locale.ROOT)
 
-// Rank by highest score, shortest time and newest attempt.
+// Rank by score, duration and date.
 private val scoreboardRanking =
     compareByDescending<User> { it.score }
         .thenBy { it.duration }
         .thenByDescending { it.date }
         .thenByDescending { it.id }
 
+// Convert numeric levels to readable names.
 private fun scoreboardLevelName(level: Int): String =
     when (level) {
         1 -> "Easy"
@@ -82,12 +92,14 @@ private fun scoreboardLevelName(level: Int): String =
         else -> "Unknown"
     }
 
+// Format the saved game date.
 private fun scoreboardDate(timestamp: Long): String =
     SimpleDateFormat(
         "dd MMM yyyy",
         Locale.getDefault()
     ).format(Date(timestamp))
 
+// Display game duration in minutes and seconds.
 private fun scoreboardTime(seconds: Int): String =
     String.format(
         Locale.US,
@@ -104,7 +116,17 @@ fun ScoreScreen(
     val context = LocalContext.current.applicationContext
     val landscape = isLandscape()
 
-    // Use the existing Room database.
+    // Select background according to the active app theme.
+    val isDarkMode =
+        MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    val backgroundResource = if (isDarkMode) {
+        R.drawable.bg_general_dark
+    } else {
+        R.drawable.bg_general_light
+    }
+
+    // Open the existing Room database.
     val database = remember(context) {
         Room.databaseBuilder(
             context,
@@ -113,14 +135,14 @@ fun ScoreScreen(
         ).build()
     }
 
-    // Observe saved games automatically.
+    // Observe stored scores automatically.
     val results by remember(database) {
         database.appDao().getAllUsers()
     }.collectAsStateWithLifecycle(
         initialValue = emptyList<User>()
     )
 
-    // Keep filters when the screen rotates.
+    // Preserve selected filters across rotation.
     var selectedLevel by rememberSaveable {
         mutableStateOf(0)
     }
@@ -133,7 +155,7 @@ fun ScoreScreen(
         mutableStateOf(SORT_NEWEST)
     }
 
-    // Build one player entry per normalised nickname.
+    // Build a unique list of player nicknames.
     val players = remember(results) {
         results
             .map { it.username.trim() }
@@ -149,13 +171,14 @@ fun ScoreScreen(
         .firstOrNull { it.first == selectedPlayerKey }
         ?.second ?: "All players"
 
-    // Filter records by difficulty and player.
+    // Filter results by level and selected player.
     val matchingResults = remember(
         results,
         selectedLevel,
         selectedPlayerKey
     ) {
         results.filter { result ->
+
             val levelMatches =
                 selectedLevel == 0 ||
                         result.level == selectedLevel.toString()
@@ -169,7 +192,7 @@ fun ScoreScreen(
         }
     }
 
-    // Apply the selected sorting rule to game history.
+    // Sort the complete game history.
     val sortedHistory = remember(
         matchingResults,
         selectedSort
@@ -209,7 +232,7 @@ fun ScoreScreen(
         }
     }
 
-    // Show one best attempt per player for a selected level.
+    // Keep one highest-ranking attempt per player.
     val leaderboard = remember(
         matchingResults,
         selectedLevel
@@ -229,7 +252,7 @@ fun ScoreScreen(
         }
     }
 
-    // Calculate statistics from the filtered Room results.
+    // Calculate summary statistics.
     val totalRounds = matchingResults.size
 
     val uniquePlayers = matchingResults
@@ -247,9 +270,13 @@ fun ScoreScreen(
         }
     }
 
+    // Draw the theme-appropriate fantasy background.
     Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = modifier.paint(
+            painter = painterResource(id = backgroundResource),
+            contentScale = ContentScale.Crop
+        ),
+        containerColor = Color.Transparent,
         topBar = {
             AdventureTopBar(
                 title = "Scoreboard",
@@ -258,8 +285,9 @@ fun ScoreScreen(
         }
     ) { innerPadding ->
 
+        // Scroll the scoreboard without moving the background.
         LazyColumn(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(
@@ -278,7 +306,7 @@ fun ScoreScreen(
                 )
             }
 
-            // All includes every difficulty and every saved round.
+            // Show all difficulties or one selected level.
             item(key = "level_filters") {
                 Row(
                     modifier = Modifier
@@ -305,12 +333,13 @@ fun ScoreScreen(
                 }
             }
 
-            // Player filter and history sorting.
+            // Provide player filtering and sorting.
             item(key = "dropdowns") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+
                     ScoreboardDropdown(
                         title = "Player",
                         selected = playerLabel,
@@ -342,7 +371,7 @@ fun ScoreScreen(
                 }
             }
 
-            // Only individual difficulties have leaderboards.
+            // Display rankings for an individual level.
             if (selectedLevel != 0) {
 
                 item(key = "ranking_title") {
@@ -365,12 +394,15 @@ fun ScoreScreen(
                 }
 
                 if (leaderboard.isEmpty()) {
+
                     item(key = "empty_ranking") {
                         ScoreboardEmptyMessage(
                             "No rankings for this selection yet."
                         )
                     }
+
                 } else {
+
                     items(
                         count = leaderboard.size,
                         key = { index ->
@@ -388,8 +420,7 @@ fun ScoreScreen(
             item(key = "history_heading") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -410,19 +441,21 @@ fun ScoreScreen(
                 }
             }
 
+            // Display the full history or an empty-state message.
             if (sortedHistory.isEmpty()) {
+
                 item(key = "empty_history") {
                     ScoreboardEmptyMessage(
                         "No completed games match these filters."
                     )
                 }
+
             } else {
 
                 item(key = "table_header") {
                     ScoreboardTableHeader()
                 }
 
-                // Keep every completed attempt in the history.
                 items(
                     items = sortedHistory,
                     key = { result ->
@@ -436,7 +469,7 @@ fun ScoreScreen(
     }
 }
 
-// Summary statistics use clear, unambiguous labels.
+// Summary of stored games and players.
 @Composable
 private fun ScoreboardSummary(
     rounds: Int,
@@ -457,6 +490,7 @@ private fun ScoreboardSummary(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+
             Text(
                 text = "EVERY ADVENTURE COUNTS",
                 color = MaterialTheme.colorScheme.onPrimary,
@@ -469,6 +503,7 @@ private fun ScoreboardSummary(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
                 ScoreboardStatistic(
                     value = rounds.toString(),
                     label = "Rounds",
@@ -491,6 +526,7 @@ private fun ScoreboardSummary(
     }
 }
 
+// Reusable scoreboard statistic.
 @Composable
 private fun ScoreboardStatistic(
     value: String,
@@ -502,6 +538,7 @@ private fun ScoreboardStatistic(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
+
         Text(
             text = value,
             style = MaterialTheme.typography.headlineSmall,
@@ -518,7 +555,7 @@ private fun ScoreboardStatistic(
     }
 }
 
-// Reusable dropdown for players and sorting.
+// Reusable dropdown for player selection and sorting.
 @Composable
 private fun ScoreboardDropdown(
     title: String,
@@ -535,6 +572,7 @@ private fun ScoreboardDropdown(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium,
@@ -542,6 +580,7 @@ private fun ScoreboardDropdown(
         )
 
         Box {
+
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -578,7 +617,7 @@ private fun ScoreboardDropdown(
     }
 }
 
-// Highlight the best attempt of each player in a level.
+// Display one player's best result at a selected level.
 @Composable
 private fun ScoreboardRankRow(
     rank: Int,
@@ -607,12 +646,15 @@ private fun ScoreboardRankRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             Surface(
                 modifier = Modifier.size(42.dp),
                 shape = CircleShape,
                 color = rankColor
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
                         text = "#$rank",
                         fontWeight = FontWeight.Bold,
@@ -625,6 +667,7 @@ private fun ScoreboardRankRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+
                 Text(
                     text = result.username.trim(),
                     style = MaterialTheme.typography.titleMedium,
@@ -648,7 +691,7 @@ private fun ScoreboardRankRow(
     }
 }
 
-// Labels align with the four result columns.
+// Header for the four result columns.
 @Composable
 private fun ScoreboardTableHeader() {
     Row(
@@ -660,13 +703,29 @@ private fun ScoreboardTableHeader() {
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ScoreboardHeaderText("PLAYER", Modifier.weight(2.1f))
-        ScoreboardHeaderText("LEVEL", Modifier.weight(1.25f))
-        ScoreboardHeaderText("SCORE", Modifier.weight(1f))
-        ScoreboardHeaderText("TIME", Modifier.weight(1f))
+        ScoreboardHeaderText(
+            "PLAYER",
+            Modifier.weight(2.1f)
+        )
+
+        ScoreboardHeaderText(
+            "LEVEL",
+            Modifier.weight(1.25f)
+        )
+
+        ScoreboardHeaderText(
+            "SCORE",
+            Modifier.weight(1f)
+        )
+
+        ScoreboardHeaderText(
+            "TIME",
+            Modifier.weight(1f)
+        )
     }
 }
 
+// Consistent header labels for the result table.
 @Composable
 private fun ScoreboardHeaderText(
     text: String,
@@ -682,7 +741,7 @@ private fun ScoreboardHeaderText(
     )
 }
 
-// One compact row per completed game.
+// Display a completed game stored in Room.
 @Composable
 private fun ScoreboardResultRow(
     result: User
@@ -710,10 +769,12 @@ private fun ScoreboardResultRow(
                 ),
             verticalAlignment = Alignment.CenterVertically
         ) {
+
             Column(
                 modifier = Modifier.weight(2.1f),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
+
                 Text(
                     text = result.username.trim(),
                     style = MaterialTheme.typography.bodyMedium,
@@ -756,7 +817,7 @@ private fun ScoreboardResultRow(
     }
 }
 
-// All three level badges have exactly the same width.
+// Draw consistent Easy, Medium and Hard badges.
 @Composable
 private fun ScoreboardLevelBadge(
     level: Int
@@ -792,6 +853,7 @@ private fun ScoreboardLevelBadge(
     }
 }
 
+// Display feedback when no matching results are found.
 @Composable
 private fun ScoreboardEmptyMessage(
     message: String

@@ -32,6 +32,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -47,6 +52,7 @@ import com.example.marioneduapp.background.ProgressStorage
 import com.example.marioneduapp.background.ProgressWorkScheduler
 import com.example.marioneduapp.data.preferences.AppPreferences
 import com.example.marioneduapp.data.repository.GameResultRepository
+import com.example.marioneduapp.R
 import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.ui.components.AdventureTopBar
 import com.example.marioneduapp.ui.components.isLandscape
@@ -68,6 +74,14 @@ fun SettingScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val landscape = isLandscape()
+
+    // Match the background artwork to the active Material theme.
+    val isDarkMode = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val backgroundResource = if (isDarkMode) {
+        R.drawable.bg_general_dark
+    } else {
+        R.drawable.bg_general_light
+    }
 
     // Connect to the existing scores database.
     val database = remember(context) {
@@ -260,8 +274,11 @@ fun SettingScreen(
     }
 
     Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = modifier.paint(
+            painter = painterResource(id = backgroundResource),
+            contentScale = ContentScale.Crop
+        ),
+        containerColor = Color.Transparent,
         topBar = {
             AdventureTopBar(
                 title = "Settings",
@@ -356,9 +373,9 @@ fun SettingScreen(
 // Draw a compact section without unnecessary decoration.
 @Composable
 private fun SettingsCard(
+    modifier: Modifier = Modifier,
     title: String,
     compact: Boolean = false,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Card(
