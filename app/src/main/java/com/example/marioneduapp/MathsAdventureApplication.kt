@@ -3,12 +3,15 @@ package com.example.marioneduapp
 
 import android.app.Application
 
+import com.example.marioneduapp.background.ScoreSyncScheduler
 import com.example.marioneduapp.di.appModule
 
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
-// Initialise dependency injection when the app starts.
+/**
+ * Application startup and dependency injection.
+ */
 class MathsAdventureApplication : Application() {
 
     override fun onCreate() {
@@ -17,11 +20,12 @@ class MathsAdventureApplication : Application() {
         // Start Koin once for the whole application.
         startKoin {
 
-            // Provide Android's application context.
             androidContext(this@MathsAdventureApplication)
 
-            // Register the app's dependencies.
             modules(appModule)
         }
+
+        // Synchronise previous results when the app starts.
+        ScoreSyncScheduler(this).enqueue()
     }
 }

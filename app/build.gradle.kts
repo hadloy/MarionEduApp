@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     id("com.google.devtools.ksp")
+    // Enable Firebase configuration for the Android app.
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -76,7 +78,15 @@ dependencies {
     // Background learning progress summaries
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     // Koin: manage application dependencies.
-    implementation(platform("io.insert-koin:koin-bom:4.2.2"))
-    implementation("io.insert-koin:koin-android")
-    implementation("io.insert-koin:koin-androidx-compose")
+// Koin dependency injection for Android and Compose.
+    implementation("io.insert-koin:koin-android:4.1.1")
+    implementation("io.insert-koin:koin-androidx-compose:4.1.1")
+
+// Firebase dependencies compatible with the project.
+    implementation(platform("com.google.firebase:firebase-bom:34.14.1"))
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
+
+    // Allow Kotlin coroutines to await Firebase operations.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 }

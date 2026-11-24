@@ -5,28 +5,35 @@ import android.content.Context
 
 import androidx.room.Room
 
-import com.example.marioneduapp.database.AppDatabase
+import com.example.marioneduapp.background.ScoreSyncScheduler
+import com.example.marioneduapp.data.cloud.FirebaseScoreDataSource
 import com.example.marioneduapp.data.remote.RetrofitClient
 import com.example.marioneduapp.data.repository.GameResultRepository
 import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
+import com.example.marioneduapp.database.AppDatabase
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
 import com.example.marioneduapp.viewModel.ResetScoresViewModel
+
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-// Centralise dependency creation for Maths Adventure.
+/**
+ * Central dependency definitions for Maths Adventure.
+ */
 val appModule = module {
 
-    // Share one Retrofit API service.
+    // Reuse the existing Retrofit maths API service.
     single {
         RetrofitClient.apiService
     }
 
-    // Share one persistent Room database.
+    // Provide one shared Room database.
     single {
         Room.databaseBuilder(
             get<Context>().applicationContext,
@@ -35,19 +42,45 @@ val appModule = module {
         ).build()
     }
 
-    // Provide the Room DAO.
+    // Provide the database DAO.
     single {
         get<AppDatabase>().appDao()
     }
 
-    // Provide score storage operations.
+    // Provide Firebase Authentication.
     single {
-        GameResultRepository(
-            dao = get()
+        FirebaseAuth.getInstance()
+    }
+
+    // Provide Cloud Firestore.
+    single {
+        FirebaseFirestore.getInstance()
+    }
+
+    // Provide the Firebase score data source.
+    single {
+        FirebaseScoreDataSource(
+            auth = get(),
+            firestore = get()
         )
     }
 
-    // Provide local image puzzles.
+    // Schedule background score synchronisation.
+    single {
+        ScoreSyncScheduler(
+            context = get()
+        )
+    }
+
+    // Save scores locally and schedule cloud synchronisation.
+    single {
+        GameResultRepository(
+            dao = get(),
+            syncScheduler = get()
+        )
+    }
+
+    // Provide locally stored image puzzles.
     single {
         PuzzleAssetRepository(
             context = get()
@@ -59,14 +92,14 @@ val appModule = module {
         NumberPyramidGenerator()
     }
 
-    // Provide the maths API repository.
+    // Provide the Retrofit maths repository.
     single {
         MathsRepository(
             apiService = get()
         )
     }
 
-    // Assemble game questions using the existing repositories.
+    // Combine all question generators.
     single {
         PuzzleSessionRepository(
             imageRepository = get(),
@@ -75,7 +108,7 @@ val appModule = module {
         )
     }
 
-    // Create a gameplay ViewModel for the current username.
+    // Create gameplay ViewModels using the active nickname.
     viewModel { parameters ->
         ImagePuzzleViewModel(
             repository = get(),
@@ -84,7 +117,7 @@ val appModule = module {
         )
     }
 
-    // Create the score-reset ViewModel with its repository.
+    // Create the ViewModel used to reset scores.
     viewModel {
         ResetScoresViewModel(
             repository = get()

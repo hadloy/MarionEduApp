@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "475725978731",
+    "project_id": "mathsadventure-ba7ab",
+    "storage_bucket": "mathsadventure-ba7ab.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:475725978731:android:e784b33548013cb248e52e",
+        "android_client_info": {
+          "package_name": "com.example.marioneduapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAkBAdp0cayPLJUu-G0NyZdX17jEClaCF0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
