@@ -5,17 +5,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-
 import androidx.compose.runtime.Composable
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -34,18 +36,30 @@ fun AppBottomBar(
     onScores: () -> Unit,
     onSettings: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+
+    // Fill the entire bottom area, including system navigation space.
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+        color = colors.surface,
         tonalElevation = 3.dp,
-        modifier = Modifier.navigationBarsPadding()
+        shadowElevation = 3.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (landscape) 52.dp else 64.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .windowInsetsPadding(
+                    WindowInsets.navigationBars.only(
+                        WindowInsetsSides.Horizontal +
+                                WindowInsetsSides.Bottom
+                    )
+                )
+                .height(
+                    if (landscape) 48.dp else 64.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-
             BottomBarItem(
                 title = "Home",
                 symbol = "⌂",
@@ -85,48 +99,83 @@ private fun BottomBarItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
+
     val itemColor = if (selected) {
-        MaterialTheme.colorScheme.primary
+        colors.primary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        colors.onSurfaceVariant
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .semantics {
-                this.selected = selected
-            }
-            .clickable(
-                role = Role.Tab,
-                onClick = onClick
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(
-            space = if (compact) 1.dp else 2.dp,
-            alignment = Alignment.CenterVertically
-        )
-    ) {
-        Text(
-            text = symbol,
-            fontSize = if (compact) 19.sp else 23.sp,
-            fontWeight = FontWeight.Bold,
-            color = itemColor,
-            textAlign = TextAlign.Center,
-            maxLines = 1
+    val itemModifier = modifier
+        .fillMaxHeight()
+        .semantics {
+            this.selected = selected
+        }
+        .clickable(
+            role = Role.Tab,
+            onClick = onClick
         )
 
-        Text(
-            text = title,
-            fontSize = if (compact) 11.sp else 13.sp,
-            fontWeight = if (selected) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Medium
-            },
-            color = itemColor,
-            textAlign = TextAlign.Center,
-            maxLines = 1
-        )
+    if (compact) {
+
+        // Compact horizontal tabs in landscape.
+        Row(
+            modifier = itemModifier,
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = symbol,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = itemColor,
+                maxLines = 1
+            )
+
+            Text(
+                text = title,
+                modifier = Modifier.padding(start = 6.dp),
+                fontSize = 13.sp,
+                fontWeight = if (selected) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Medium
+                },
+                color = itemColor,
+                maxLines = 1
+            )
+        }
+
+    } else {
+
+        // Vertical tabs in portrait.
+        Column(
+            modifier = itemModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = symbol,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+                color = itemColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = if (selected) {
+                    FontWeight.Bold
+                } else {
+                    FontWeight.Medium
+                },
+                color = itemColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+        }
     }
 }

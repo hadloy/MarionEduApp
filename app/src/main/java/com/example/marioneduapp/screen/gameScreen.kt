@@ -3,42 +3,17 @@ package com.example.marioneduapp.screen
 
 import android.content.Context
 import android.net.Uri
-
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
-
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -47,36 +22,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-
 import com.example.marioneduapp.data.model.Puzzle
 import com.example.marioneduapp.data.model.PuzzleType
-import com.example.marioneduapp.ui.components.AdventureBackground
-import com.example.marioneduapp.ui.components.AdventureButton
-import com.example.marioneduapp.ui.components.AdventureTopBar
-import com.example.marioneduapp.ui.components.AnswerChoices
-import com.example.marioneduapp.ui.components.GameAudioEffect
-import com.example.marioneduapp.ui.components.GamePauseOverlay
-import com.example.marioneduapp.ui.components.GameResultsContent
-import com.example.marioneduapp.ui.components.LevelSelectionContent
-import com.example.marioneduapp.ui.components.isLandscape
+import com.example.marioneduapp.ui.components.*
 import com.example.marioneduapp.ui.components.puzzle.CalculationPuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.ImagePuzzleCard
 import com.example.marioneduapp.ui.components.puzzle.NumberPyramidCard
 import com.example.marioneduapp.viewModel.ImagePuzzleUiState
 import com.example.marioneduapp.viewModel.ImagePuzzleViewModel
-
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
-
 import java.util.Locale
 
 @Composable
 fun GameScreen(
     modifier: Modifier = Modifier,
-    currentContext: Context,
+    @Suppress("UNUSED_PARAMETER") currentContext: Context,
     navController: NavHostController,
     username: String,
     onRoundActiveChanged: (Boolean) -> Unit,
@@ -84,17 +47,14 @@ fun GameScreen(
 ) {
     val landscape = isLandscape()
 
-    // Koin provides the gameplay ViewModel.
+    // Obtain the gameplay ViewModel through dependency injection.
     val puzzleViewModel: ImagePuzzleViewModel = koinViewModel(
-        parameters = {
-            parametersOf(username)
-        }
+        parameters = { parametersOf(username) }
     )
 
-    val uiState by puzzleViewModel.uiState
-        .collectAsStateWithLifecycle()
+    val uiState by puzzleViewModel.uiState.collectAsStateWithLifecycle()
 
-    // Start the difficulty selected on Home.
+    // Start the level selected on the Home screen.
     LaunchedEffect(puzzleViewModel, initialLevel) {
         if (
             initialLevel in 1..3 &&
@@ -123,6 +83,7 @@ fun GameScreen(
                 !uiState.isComplete &&
                 uiState.errorMessage == null
 
+    // Notify navigation when a game is active.
     LaunchedEffect(activeRound) {
         onRoundActiveChanged(activeRound)
     }
@@ -133,7 +94,7 @@ fun GameScreen(
         }
     }
 
-    // Pause when Android Back is pressed.
+    // Pause gameplay when Android Back is pressed.
     BackHandler(enabled = activeRound) {
         if (!uiState.isPaused) {
             puzzleViewModel.pauseGame()
@@ -150,6 +111,7 @@ fun GameScreen(
         }
     }
 
+    // Play sounds according to the current gameplay state.
     GameAudioEffect(
         isPlaying = activeRound &&
                 !uiState.isLoading &&
@@ -158,17 +120,14 @@ fun GameScreen(
         roundNumber = uiState.roundNumber,
         questionNumber = uiState.questionNumber,
         answerSubmitted = uiState.answerSubmitted,
-        answerCorrect =
-            uiState.selectedOption != null &&
-                    uiState.selectedOption ==
-                    uiState.selectedPuzzle?.correctAnswer
+        answerCorrect = uiState.selectedOption != null &&
+                uiState.selectedOption ==
+                uiState.selectedPuzzle?.correctAnswer
     )
 
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-
-        // Keep the background artwork.
         AdventureBackground(
             level = uiState.selectedLevel,
             modifier = Modifier.fillMaxSize()
@@ -189,7 +148,7 @@ fun GameScreen(
 
             when {
 
-                // Avoid showing the level picker during loading.
+                // Show loading while the selected level is starting.
                 uiState.selectedLevel == null &&
                         initialLevel in 1..3 -> {
 
@@ -203,7 +162,7 @@ fun GameScreen(
                     }
                 }
 
-                // Fallback difficulty selection.
+                // Allow level selection when no level is active.
                 uiState.selectedLevel == null -> {
 
                     Box(
@@ -230,7 +189,7 @@ fun GameScreen(
                     }
                 }
 
-                // Question loading.
+                // Show progress while questions are generated.
                 uiState.isLoading -> {
 
                     Box(
@@ -264,7 +223,7 @@ fun GameScreen(
                     }
                 }
 
-                // Question generation error.
+                // Provide recovery options when questions cannot load.
                 uiState.errorMessage != null ||
                         (uiState.totalQuestions == 0 &&
                                 !uiState.isComplete) -> {
@@ -283,7 +242,6 @@ fun GameScreen(
                             verticalArrangement =
                                 Arrangement.spacedBy(12.dp)
                         ) {
-
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.surface,
@@ -301,7 +259,8 @@ fun GameScreen(
 
                             AdventureButton(
                                 text = "Try Again",
-                                onClick = puzzleViewModel::restartRound
+                                onClick =
+                                    puzzleViewModel::restartRound
                             )
 
                             AdventureButton(
@@ -313,7 +272,7 @@ fun GameScreen(
                     }
                 }
 
-                // End-of-game results.
+                // Display results and database saving status.
                 uiState.isComplete -> {
 
                     Box(
@@ -333,7 +292,6 @@ fun GameScreen(
                             verticalArrangement =
                                 Arrangement.spacedBy(10.dp)
                         ) {
-
                             GameResultsContent(
                                 username = username,
                                 levelName = levelName,
@@ -349,7 +307,6 @@ fun GameScreen(
                                 }
                             )
 
-                            // Display saving status on a readable surface.
                             when {
                                 uiState.isSavingResult -> {
                                     ResultStatusMessage(
@@ -375,7 +332,7 @@ fun GameScreen(
                     }
                 }
 
-                // Active gameplay.
+                // Display the active game and pause overlay.
                 else -> {
 
                     Box(
@@ -383,7 +340,6 @@ fun GameScreen(
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-
                         ActiveGameContent(
                             state = uiState,
                             username = username,
@@ -405,7 +361,7 @@ fun GameScreen(
 
                         if (uiState.isPaused) {
 
-                            // Dim and block gameplay while paused.
+                            // Block interaction with the paused game.
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -458,7 +414,7 @@ fun GameScreen(
     }
 }
 
-// Shows score-saving feedback.
+// Show database saving feedback to the player.
 @Composable
 private fun ResultStatusMessage(
     message: String,
@@ -492,7 +448,7 @@ private fun ResultStatusMessage(
     }
 }
 
-// Layout adapts to portrait and landscape.
+// Arrange gameplay differently for portrait and landscape.
 @Composable
 private fun ActiveGameContent(
     state: ImagePuzzleUiState,
@@ -506,6 +462,7 @@ private fun ActiveGameContent(
 ) {
     if (landscape) {
 
+        // Landscape has fixed, non-scrolling gameplay columns.
         Column(
             modifier = modifier.padding(
                 horizontal = 16.dp,
@@ -513,7 +470,6 @@ private fun ActiveGameContent(
             ),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-
             GameStatus(
                 state = state,
                 username = username,
@@ -527,15 +483,14 @@ private fun ActiveGameContent(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement =
+                    Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Column(
                     modifier = Modifier
                         .weight(1.1f)
-                        .fillMaxHeight()
-                        .verticalScroll(rememberScrollState()),
+                        .fillMaxHeight(),
                     horizontalAlignment =
                         Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -545,8 +500,7 @@ private fun ActiveGameContent(
                         state.questionNumber
                     ) {
                         GameQuestionVisual(
-                            puzzle = state.selectedPuzzle,
-                            compact = true
+                            puzzle = state.selectedPuzzle
                         )
                     }
                 }
@@ -560,7 +514,6 @@ private fun ActiveGameContent(
                     GameAnswerPanel(
                         state = state,
                         viewModel = viewModel,
-                        compact = true,
                         fixedAction = true,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -570,6 +523,7 @@ private fun ActiveGameContent(
 
     } else {
 
+        // Portrait retains scrolling for the puzzle area.
         Column(
             modifier = modifier.padding(
                 horizontal = 14.dp,
@@ -578,7 +532,6 @@ private fun ActiveGameContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-
             GameStatus(
                 state = state,
                 username = username,
@@ -602,22 +555,20 @@ private fun ActiveGameContent(
                     verticalArrangement = Arrangement.Center
                 ) {
                     GameQuestionVisual(
-                        puzzle = state.selectedPuzzle,
-                        compact = true
+                        puzzle = state.selectedPuzzle
                     )
                 }
             }
 
             GameAnswerPanel(
                 state = state,
-                viewModel = viewModel,
-                compact = true
+                viewModel = viewModel
             )
         }
     }
 }
 
-// Timer, question number, score and progress.
+// Display progress, timer, score and pause control.
 @Composable
 private fun GameStatus(
     state: ImagePuzzleUiState,
@@ -635,7 +586,7 @@ private fun GameStatus(
 
     val colors = MaterialTheme.colorScheme
 
-    // Opaque panel improves contrast over the scenery.
+    // Use an opaque panel for readability over artwork.
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -651,15 +602,13 @@ private fun GameStatus(
             ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-
             if (landscape) {
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
                 ) {
-
                     Text(
                         text = "$levelName · $username",
                         style = MaterialTheme.typography.titleSmall,
@@ -694,13 +643,12 @@ private fun GameStatus(
                 }
 
             } else {
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-
                     Text(
                         text = "Level $levelName",
                         style = MaterialTheme.typography.titleMedium,
@@ -721,9 +669,9 @@ private fun GameStatus(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween
                 ) {
-
                     Text(
                         text = "Question ${state.questionNumber}/${state.totalQuestions}",
                         style = MaterialTheme.typography.bodyMedium,
@@ -749,7 +697,7 @@ private fun GameStatus(
     }
 }
 
-// Pause button with a contrasting background.
+// Keep the pause control consistent across orientations.
 @Composable
 private fun PauseButton(
     onPause: () -> Unit
@@ -768,11 +716,10 @@ private fun PauseButton(
             1.dp,
             colors.primary
         ),
-        contentPadding =
-            androidx.compose.foundation.layout.PaddingValues(
-                horizontal = 10.dp,
-                vertical = 4.dp
-            )
+        contentPadding = PaddingValues(
+            horizontal = 10.dp,
+            vertical = 4.dp
+        )
     ) {
         Text(
             text = "Ⅱ Pause",
@@ -782,11 +729,10 @@ private fun PauseButton(
     }
 }
 
-// Renders the current puzzle type.
+// Render the appropriate visual for each puzzle type.
 @Composable
 private fun GameQuestionVisual(
-    puzzle: Puzzle?,
-    compact: Boolean
+    puzzle: Puzzle?
 ) {
     if (puzzle == null) return
 
@@ -795,12 +741,11 @@ private fun GameQuestionVisual(
         contentAlignment = Alignment.Center
     ) {
         when (puzzle.type) {
-
             PuzzleType.IMAGE -> {
                 puzzle.imageName?.let { path ->
                     ImagePuzzleCard(
                         imagePath = path,
-                        compact = compact
+                        compact = true
                     )
                 }
             }
@@ -809,7 +754,7 @@ private fun GameQuestionVisual(
                 puzzle.pyramid?.let { pyramid ->
                     NumberPyramidCard(
                         pyramid = pyramid,
-                        compact = compact
+                        compact = true
                     )
                 }
             }
@@ -818,7 +763,7 @@ private fun GameQuestionVisual(
                 puzzle.calculation?.let { question ->
                     CalculationPuzzleCard(
                         question = question,
-                        compact = compact
+                        compact = true
                     )
                 }
             }
@@ -826,22 +771,22 @@ private fun GameQuestionVisual(
     }
 }
 
-// Answer choices and submission controls.
-
+// Display answer choices, feedback and the action button.
 @Composable
 private fun GameAnswerPanel(
     state: ImagePuzzleUiState,
     viewModel: ImagePuzzleViewModel,
-    compact: Boolean,
-    fixedAction: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fixedAction: Boolean = false
 ) {
     val puzzle = state.selectedPuzzle ?: return
     val colors = MaterialTheme.colorScheme
 
+    // Select the appropriate action for the game state.
     val actionText = when {
         !state.answerSubmitted -> "Submit Answer"
-        state.questionNumber == state.totalQuestions -> "See Results"
+        state.questionNumber == state.totalQuestions ->
+            "See Results"
         else -> "Next Question"
     }
 
@@ -853,17 +798,31 @@ private fun GameAnswerPanel(
         }
     }
 
+    // Landscape reuses the heading to display feedback.
+    val showFeedbackInHeading =
+        fixedAction && state.answerSubmitted
+
+    val headingText = state.feedback
+        ?.takeIf { showFeedbackInHeading }
+        ?: "Choose your answer"
+
+    val answerCorrect =
+        state.selectedOption == puzzle.correctAnswer
+
+    val headingColor = when {
+        !showFeedbackInHeading || state.feedback == null ->
+            colors.onSurface
+        answerCorrect -> colors.primary
+        else -> colors.error
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .widthIn(max = 440.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(
-            if (compact) 6.dp else 10.dp
-        )
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-
-        // Readable heading over the game background.
         Surface(
             shape = RoundedCornerShape(12.dp),
             color = colors.surface.copy(alpha = 0.96f),
@@ -871,70 +830,51 @@ private fun GameAnswerPanel(
             tonalElevation = 2.dp
         ) {
             Text(
-                text = "Choose your answer",
+                text = headingText,
                 modifier = Modifier.padding(
                     horizontal = 18.dp,
                     vertical = 8.dp
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = headingColor,
                 textAlign = TextAlign.Center
             )
         }
 
         if (fixedAction) {
 
-            // Keep Submit visible in landscape.
+            // Landscape keeps all answers visible without scrolling.
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement =
+                    Arrangement.spacedBy(6.dp)
             ) {
-
                 AnswerChoices(
                     options = puzzle.options,
                     selectedOption = state.selectedOption,
                     onOptionSelected = viewModel::selectOption,
                     answerSubmitted = state.answerSubmitted,
                     correctAnswer = puzzle.correctAnswer,
-                    compact = compact
+                    compact = true
                 )
-
-                if (state.feedback != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.surface.copy(alpha = 0.96f),
-                        contentColor = colors.onSurface
-                    ) {
-                        Text(
-                            text = state.feedback,
-                            modifier = Modifier.padding(
-                                horizontal = 12.dp,
-                                vertical = 8.dp
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
             }
 
         } else {
 
+            // Portrait displays feedback beneath the answers.
             AnswerChoices(
                 options = puzzle.options,
                 selectedOption = state.selectedOption,
                 onOptionSelected = viewModel::selectOption,
                 answerSubmitted = state.answerSubmitted,
                 correctAnswer = puzzle.correctAnswer,
-                compact = compact
+                compact = true
             )
 
-            // Readable correct/incorrect feedback.
             if (state.feedback != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
@@ -955,9 +895,10 @@ private fun GameAnswerPanel(
             }
         }
 
+        // Prevent submission until an option is selected.
         AdventureButton(
             text = actionText,
-            compact = compact,
+            compact = true,
             enabled = state.answerSubmitted ||
                     state.selectedOption != null,
             onClick = onAction

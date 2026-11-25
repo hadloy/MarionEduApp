@@ -133,7 +133,6 @@ fun AppNav(
 ) {
     val navController = rememberNavController()
 
-    // Track the active player.
     var activeUsername by rememberSaveable {
         mutableStateOf("")
     }
@@ -163,20 +162,38 @@ fun AppNav(
         else -> ""
     }
 
+    // Prevent duplicate tabs and keep a clean back stack.
     val navigateToTab: (String) -> Unit = { destination ->
-        if (activeUsername.isNotBlank()) {
+
+        val destinationIsCurrent = when {
+            destination.startsWith("home/") -> isHome
+            destination == "score" -> isScores
+            destination == "setting" -> isSettings
+            else -> false
+        }
+
+        if (
+            activeUsername.isNotBlank() &&
+            !destinationIsCurrent
+        ) {
             navController.navigate(destination) {
+
+                popUpTo("landing") {
+                    inclusive = false
+                    saveState = false
+                }
+
                 launchSingleTop = true
+                restoreState = false
             }
         }
     }
 
-    // End the current player's session.
+    // Clear the active session without deleting saved scores.
     val changePlayer: () -> Unit = {
         activeUsername = ""
         isGameRoundActive = false
 
-        // Clear previous navigation destinations.
         navController.navigate("landing") {
             popUpTo("landing") {
                 inclusive = true
@@ -186,7 +203,7 @@ fun AppNav(
     }
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
@@ -226,7 +243,9 @@ fun AppNav(
                         }
                     },
                     onSettings = {
-                        navController.navigate("setting")
+                        navController.navigate("setting") {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
