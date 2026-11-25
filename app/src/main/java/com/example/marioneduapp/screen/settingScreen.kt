@@ -62,11 +62,10 @@ fun SettingScreen(
     onOpenProgress: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-
     val context = LocalContext.current.applicationContext
     val landscape = isLandscape()
 
-    // Select the fantasy background using the active app theme.
+    // Match the background to the active colour theme.
     val isDarkMode =
         MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -76,15 +75,17 @@ fun SettingScreen(
         R.drawable.bg_general_light
     }
 
-    // Koin creates the reset ViewModel using GameResultRepository.
     val resetViewModel: ResetScoresViewModel = koinViewModel()
 
-    // Observe the score deletion state.
     val resetState by resetViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Preserve dialog visibility during rotation.
+    // Preserve dialog and dropdown states during rotation.
     var showDeleteDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    var privacyExpanded by rememberSaveable {
         mutableStateOf(false)
     }
 
@@ -96,9 +97,8 @@ fun SettingScreen(
         }
     }
 
-    // Require confirmation before deleting all saved scores.
+    // Require confirmation before permanently deleting results.
     if (showDeleteDialog) {
-
         AlertDialog(
             onDismissRequest = {
                 showDeleteDialog = false
@@ -109,7 +109,9 @@ fun SettingScreen(
             text = {
                 Text(
                     "All completed scores and learning summaries " +
-                            "will be deleted. This cannot be undone."
+                            "will be deleted. Cloud score records are " +
+                            "also removed when synchronisation completes. " +
+                            "This cannot be undone."
                 )
             },
             confirmButton = {
@@ -138,14 +140,13 @@ fun SettingScreen(
         )
     }
 
-    // Appearance settings.
+    // Appearance preference.
     val appearance: @Composable (Boolean) -> Unit = { compact ->
 
         SettingsSwitch(
             title = "Dark mode",
             checked = themeMode == AppPreferences.THEME_DARK,
             onCheckedChange = { checked ->
-
                 onThemeModeChange(
                     if (checked) {
                         AppPreferences.THEME_DARK
@@ -158,13 +159,12 @@ fun SettingScreen(
         )
     }
 
-    // Background music and sound effects settings.
+    // Audio preferences are saved by MainActivity.
     val audio: @Composable (Boolean) -> Unit = { compact ->
 
         Column(
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-
             SettingsSwitch(
                 title = if (compact) {
                     "Music"
@@ -189,13 +189,12 @@ fun SettingScreen(
         }
     }
 
-    // Open the existing learning progress feature.
+    // Open optional learning-progress summaries.
     val progress: @Composable (Boolean) -> Unit = { compact ->
 
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-
             if (!compact) {
                 Text(
                     text = "Optional, private weekly summaries.",
@@ -229,13 +228,12 @@ fun SettingScreen(
         }
     }
 
-    // Saved score deletion controls.
+    // Preserve score deletion and its status messages.
     val savedScores: @Composable (Boolean) -> Unit = { compact ->
 
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-
             OutlinedButton(
                 onClick = {
                     showDeleteDialog = true
@@ -257,9 +255,7 @@ fun SettingScreen(
                 )
             }
 
-            // Show successful deletion feedback.
             resetState.message?.let { message ->
-
                 Text(
                     text = message,
                     style = MaterialTheme.typography.labelSmall,
@@ -267,9 +263,7 @@ fun SettingScreen(
                 )
             }
 
-            // Display deletion errors if they occur.
             resetState.error?.let { error ->
-
                 Text(
                     text = error,
                     style = MaterialTheme.typography.labelSmall,
@@ -279,7 +273,6 @@ fun SettingScreen(
         }
     }
 
-    // Use the same themed background as Landing and Scoreboard.
     Scaffold(
         modifier = modifier.paint(
             painter = painterResource(
@@ -289,21 +282,21 @@ fun SettingScreen(
         ),
         containerColor = Color.Transparent,
         topBar = {
-
             AdventureTopBar(
                 title = "Settings",
                 onBack = {
-
-                    // Preserve the current back navigation.
+                    // Return to the previous destination.
                     if (!navController.popBackStack()) {
-                        navController.navigate("landing")
+                        navController.navigate("landing") {
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
         }
     ) { innerPadding ->
 
-        // Allow all settings to scroll on smaller screens.
+        // Settings scroll when screen height is limited.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -320,13 +313,12 @@ fun SettingScreen(
 
             if (landscape) {
 
-                // Arrange compact settings cards side by side.
+                // Compact cards appear side by side.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-
                     SettingsCard(
                         title = "Appearance",
                         compact = true,
@@ -362,7 +354,7 @@ fun SettingScreen(
 
             } else {
 
-                // Stack larger cards vertically in portrait.
+                // Full-size cards appear vertically in portrait.
                 SettingsCard(
                     title = "Appearance"
                 ) {
@@ -387,27 +379,127 @@ fun SettingScreen(
                     savedScores(false)
                 }
             }
+
+            // Expandable privacy section keeps Settings compact.
+            SettingsCard(
+                title = "Privacy & Data"
+            ) {
+                Column(
+                    verticalArrangement =
+                        Arrangement.spacedBy(8.dp)
+                ) {
+
+                    Text(
+                        text = "Learn how your nickname and " +
+                                "learning results are stored.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color =
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // This button expands or collapses the details.
+                    OutlinedButton(
+                        onClick = {
+                            privacyExpanded = !privacyExpanded
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (privacyExpanded) {
+                                "▲  Hide Privacy Details"
+                            } else {
+                                "▼  Show Privacy Details"
+                            }
+                        )
+                    }
+
+                    // Display complete information only when expanded.
+                    if (privacyExpanded) {
+
+                        Text(
+                            text = "Your learning data",
+                            style =
+                                MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+
+                        Text(
+                            text = "Maths Adventure saves your nickname, " +
+                                    "level, score, completion time and date " +
+                                    "on this device.",
+                            style =
+                                MaterialTheme.typography.bodySmall
+                        )
+
+                        Text(
+                            text = "Saved scores are also synchronised " +
+                                    "to Firebase cloud storage. The app " +
+                                    "uses Firebase Anonymous Authentication, " +
+                                    "so you do not need an email address, " +
+                                    "password or personal account.",
+                            style =
+                                MaterialTheme.typography.bodySmall
+                        )
+
+                        Text(
+                            text = "Your nickname is included in your " +
+                                    "cloud score records. Please use a " +
+                                    "nickname instead of your real name.",
+                            style =
+                                MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+
+                        Text(
+                            text = "Scores remain available on your " +
+                                    "device without an internet connection. " +
+                                    "Cloud synchronisation resumes when " +
+                                    "a connection is available.",
+                            style =
+                                MaterialTheme.typography.bodySmall
+                        )
+
+                        Text(
+                            text = "You can delete saved results using " +
+                                    "Reset Saved Scores. Corresponding " +
+                                    "cloud score records are removed when " +
+                                    "synchronisation completes.",
+                            style =
+                                MaterialTheme.typography.bodySmall
+                        )
+
+                        Text(
+                            text = "Weekly learning summaries are " +
+                                    "optional and can be disabled in " +
+                                    "Learning Progress.",
+                            style =
+                                MaterialTheme.typography.bodySmall,
+                            color =
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
-// Reusable settings card for portrait and landscape.
+// Reusable card for the Settings sections.
 @Composable
 private fun SettingsCard(
+    modifier: Modifier = Modifier,
     title: String,
     compact: Boolean = false,
-    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor =
+                MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
-
         Column(
             modifier = Modifier.padding(
                 horizontal = if (compact) 8.dp else 13.dp,
@@ -417,7 +509,6 @@ private fun SettingsCard(
                 if (compact) 3.dp else 7.dp
             )
         ) {
-
             Text(
                 text = title,
                 style = if (compact) {
@@ -435,7 +526,7 @@ private fun SettingsCard(
     }
 }
 
-// Reusable switch for appearance and audio preferences.
+// Reusable switch for appearance and sound preferences.
 @Composable
 private fun SettingsSwitch(
     title: String,
@@ -443,13 +534,11 @@ private fun SettingsSwitch(
     onCheckedChange: (Boolean) -> Unit,
     compact: Boolean
 ) {
-
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-
         Text(
             text = title,
             modifier = Modifier.weight(1f),

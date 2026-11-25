@@ -162,7 +162,7 @@ fun AppNav(
         else -> ""
     }
 
-    // Prevent duplicate tabs and keep a clean back stack.
+    // Keep Home in the stack when switching bottom tabs.
     val navigateToTab: (String) -> Unit = { destination ->
 
         val destinationIsCurrent = when {
@@ -178,18 +178,20 @@ fun AppNav(
         ) {
             navController.navigate(destination) {
 
-                popUpTo("landing") {
+                // Return to Home before opening another tab.
+                popUpTo("home/{username}") {
                     inclusive = false
                     saveState = false
                 }
 
+                // Avoid adding another copy of the same tab.
                 launchSingleTop = true
                 restoreState = false
             }
         }
     }
 
-    // Clear the active session without deleting saved scores.
+    // Start a new player session without deleting saved scores.
     val changePlayer: () -> Unit = {
         activeUsername = ""
         isGameRoundActive = false
@@ -361,6 +363,7 @@ fun AppNav(
                 )
             }
 
+            // Keep the existing database test screen.
             composable("testDB") {
                 TestDBScreen(
                     currentContext = currentContext
