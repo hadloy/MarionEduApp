@@ -25,13 +25,3 @@ fun loadAssetImage(context: Context, path: String): ImageBitmap? {
     }
 }
 
-/**
- * Composable function that remembers the loaded ImageBitmap.
- */
-@Composable
-fun rememberAssetImage(path: String): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(path) {
-        loadAssetImage(context, path)
-    }
-}

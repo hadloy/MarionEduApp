@@ -8,17 +8,12 @@ import com.example.marioneduapp.data.repository.MathsRepository
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
 import com.example.marioneduapp.data.repository.PuzzleAssetRepository
 import com.example.marioneduapp.data.repository.PuzzleSessionRepository
-
 import kotlinx.coroutines.runBlocking
-
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-
 import org.mockito.Mockito
-
-import java.io.IOException
 
 class MathsApiFallbackTest {
 

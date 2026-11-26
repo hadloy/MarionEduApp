@@ -3,12 +3,9 @@ package com.example.marioneduapp
 
 import com.example.marioneduapp.data.repository.AnswerOptionsGenerator
 import com.example.marioneduapp.data.repository.NumberPyramidGenerator
-
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-
 import kotlin.random.Random
 
 class MathsLogicTest {

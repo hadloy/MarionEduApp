@@ -13,7 +13,7 @@ val AdventureMint = Color(0xFFCDEDE3)
 val AdventureGreen = Color(0xFF23544B)
 val AdventureBlue = Color(0xFF819CF0)
 val AdventureYellow = Color(0xFFFFC857)
-val AdventureCoral = Color(0xFFEE817C)
+
 
 // LIGHT THEME
 val AdventureLightBackground = Color(0xFFF8F7FD)
@@ -28,5 +28,4 @@ val AdventureDarkText = Color(0xFFF5F2FF)
 val AdventureDarkSecondaryText = Color(0xFFC9C4DB)
 val AdventureDarkPrimary = Color(0xFFB5A9FF)
 
-// DISABLED STATES
-val AdventureDisabledText = Color(0xFF9A93C3)
+
