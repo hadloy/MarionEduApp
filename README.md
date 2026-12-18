@@ -1,8 +1,7 @@
 
 # Maths Adventure
 
-### CP5307 – Mobile Application Development | Assignment 3
-**James Cook University, Brisbane**
+### Maths Adventure – educational Android game
 
 Maths Adventure is an educational Android application developed in Kotlin using Jetpack Compose and Material Design 3.
 
